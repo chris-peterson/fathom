@@ -174,9 +174,15 @@ chart colors). A page written from chat uses the template's tokens as they are.
 With `fancy`, render with `--css ${CLAUDE_PLUGIN_ROOT}/skills/pdf/assets/fancy.css
 --margin 0`: a dark header band with a metadata grid, serif headings, dark table
 heads, and status pills. Fill the template's eyebrow, metadata grid (source,
-date, author, a tracking link when there is one; for a fathom view, the record
-version and audience), verdict box, cards, and conclusion box. Put a sensitivity
-label in the footer only when the user or the source names one.
+date, author, a tracking link when there is one), verdict box, cards, and
+conclusion box. Put a sensitivity label in the footer only when the user or the
+source names one.
+
+**The record version goes in the footer only.** For a fathom view, keep the
+view's "Rendered from `<record title>` v`<N>` for `<audience>`" line as the
+small footer at the end of the page (the foot of the last page when it
+paginates), never in the H1, the eyebrow, or the metadata grid, in either
+style.
 
 ## 5. Render
 

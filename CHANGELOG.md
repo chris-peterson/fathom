@@ -26,6 +26,7 @@
 ### Changed
 
 - **`/fathom:pdf` designs a one-pager instead of only fitting it.** It plans the layout around the shape the content already has (a chain as linked cards, a before and after as two columns, counts as a proportion bar) with the `frontend-design` skill, then reviews the preview for lopsided columns, labels or code lines that wrap, empty regions, and weak hierarchy, rendering again until the page reads well. fathom now depends on the `frontend-design` plugin from `claude-plugins-official`, which installs with it.
+- **A view names its record version once, in a small footer at the end.** Rendered views and their PDFs keep the version out of the title, headings, and the header's metadata grid; it appears only in the "Rendered from" line at the foot of the last page.
 
 ### Fixed
 

@@ -406,6 +406,12 @@ whatever needed the brief and name the brief's file and the line and column of
 the error, rather than stop with a traceback. When asked for a kind, the system
 shall name every brief whose front matter is invalid.
 
+#### `VIEW-17`
+The system shall show a view's record version to readers only in a small footer
+at the end of the view (on paper, the foot of the last page), never in its
+title, headings, or header, so the version traces the view without competing
+with what it says.
+
 ### `COMM`
 Communication style: how a view reads
 

@@ -119,8 +119,12 @@ HTML is the form `fathom check` reads; PDF and published pages print from it.
   `<meta name="fathom-visibility" content="<visibility>">`, plus
   `<meta name="fathom-style" content="<style>">` when the view uses a named
   style. Show the stamp to
-  readers too, in a footer or meta line marked `data-literal` (its version
-  number is not a fact): "Rendered from `<record title>` v`<N>` for `<audience>`".
+  readers only in a small footer at the very end of the view, marked
+  `data-literal` (its version number is not a fact): "Rendered from
+  `<record title>` v`<N>` for `<audience>`". The version stays out of the
+  title, the headings, the eyebrow, and any meta line or grid at the top; a
+  reader meets it once, in muted small type after the last of the content (on
+  paper, the foot of the last page).
 - **Cite every fact.** Wrap each rendered fact in an element carrying
   `data-fact="<key>"` (several keys space-separated when a sentence rests on
   more than one). A table row cites on the `<tr>`; a chart cites on its
