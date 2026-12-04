@@ -412,6 +412,11 @@ at the end of the view (on paper, the foot of the last page), never in its
 title, headings, or header, so the version traces the view without competing
 with what it says.
 
+#### `VIEW-18`
+When a render saves more than one view, the system shall name the directory
+that holds them by its absolute path in its report, so the reader can open the
+folder from the terminal.
+
 ### `COMM`
 Communication style: how a view reads
 

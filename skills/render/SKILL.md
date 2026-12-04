@@ -215,3 +215,9 @@ it lives, the `fathom check` result line, what each view leaves out with the
 view that carries it, and each fact left out for its visibility. Then the vet:
 how many cited facts were confirmed against a primary source, how many stay
 secondhand or inferred, and each contradiction found with how it was resolved.
+
+When the run saved more than one view, lead the report with the folder that
+holds them: the record's `views/` directory as an absolute path, on a line of
+its own and wrapped in backticks, so a terminal makes it a link that opens in
+Finder. Link each saved view by its absolute path too; `fathom save` prints the
+path relative to the record, which a terminal can't open.
