@@ -51,36 +51,22 @@ walkthrough and `summarize`), cut scope, not accuracy.
 
 ## 3. Judge who may read each item
 
-A post is a write to the channel's readers, and something may only go where its
-source's readers could already see it: the "no write-down" rule
-(`docs/principles.md`, principle 13). A session holds things from sources with
-narrower readers than any channel: a private repo, a DM, a cost report, a path
-on this machine.
+A post is a write to the channel's readers, and a session holds things from
+sources with narrower readers than any channel: a private repo, a DM, a cost
+report, a path on this machine. Judge every item the draft would carry the way
+`${CLAUDE_PLUGIN_ROOT}/guides/visibility.md` describes, the same judgment
+`/fathom:render` makes for a view: what to keep, what to withhold, and asking
+once for every unsure item together. When the session keeps a fathom record and
+an item is one of its facts, use the row's visibility, and record each answer
+with `fathom classify`.
 
-**Set the post's visibility from where it goes**, in the levels a view uses:
+**Set the post's visibility from where it goes:**
 
 | Destination | Visibility |
 | --- | --- |
 | Not named, or a channel the whole organization can join | `internal` |
 | A private channel, a group DM, or a DM | `private` |
 | A channel shared with another organization, or a public community | `public` |
-
-Then judge each item the draft would carry: a fact, a name, a host, a path, a
-figure, a quoted line.
-
-| The item | Do |
-| --- | --- |
-| A secret value (a token, a password, a key) | Never. Name the secret instead |
-| A path on this machine, a scratchpad file | Withhold it, or link the forge file in its place. No reader can open it, and a home directory names its user |
-| From a source narrower than the destination (a private repo, a DM, a ticket only the team sees) | Withhold it |
-| Plainly fine for the destination's readers | Keep it |
-| Unsure: a customer, a person, an internal host or account, a cost, a security detail | Ask |
-
-**Ask once, for every unsure item together**, with `AskUserQuestion`: name each
-item with the text the post would show and where it came from. When the session
-keeps a fathom record and an item is one of its facts, use the row's visibility,
-and record each answer with `fathom classify <dir> <visibility> <key>...` so no
-later render or post asks again.
 
 A withheld item leaves a rewrite without a trace. In a transcript, it becomes
 `[withheld: <kind>]` (`[withheld: local path]`, `[withheld: cost]`), so the

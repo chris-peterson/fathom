@@ -80,51 +80,34 @@ with.
 ## 4. Judge who may read each fact
 
 One record feeds every audience, so each render is a chance to send a fact to
-readers its source never had. Recording stays fast by leaving most facts
-unclassified; the scrutiny happens here, against this view's visibility
-(`public`, `internal`, `private`, widest first, as a GitLab project names them).
-
-For each fact the view will state:
-
-| The fact | Do |
-| --- | --- |
-| Carries a visibility at or wider than the view's | State it |
-| Carries a narrower visibility | Leave it out |
-| Unclassified, and its basis and fields are plainly fine for these readers | State it |
-| Unclassified, and you're unsure: a customer, a person, an internal host or account, a cost, a security detail, evidence from a source the readers can't open | Ask |
-
-**Ask once, for every unsure fact together**, with `AskUserQuestion`: name each
-fact by key with the value the view would show and where it came from, and
-offer the visibility levels. Record each answer before writing the view, so no
-later render asks again:
-
-```bash
-fathom classify <dir> <visibility> <key>...
-```
-
-`classify` adds a row per key carrying the visibility, so the view renders from
-the new version. A later correction of the fact keeps its visibility.
-
-When a fact the bottom line rests on is narrower than the view, say so and let
-the user choose: leave it out, or narrow the view's visibility (and so where it
-can go). A secret value never appears in any view; name the secret instead.
+readers its source never had. Judge every fact the view will state against the
+view's visibility, the way `${CLAUDE_PLUGIN_ROOT}/guides/visibility.md`
+describes: state what is at or wider than the view, leave out what is narrower,
+and ask once, for every unsure fact together, recording each answer with
+`fathom classify` before writing the view. The same guide is what
+`/fathom:slack` judges a post with.
 
 ## 5. Write the view as HTML
 
 HTML is the form `fathom check` reads; PDF and published pages print from it.
+Start from the skeleton the CLI prints, in the scratchpad:
 
-- **Stamp it.** In `<head>`:
-  `<meta name="fathom-version" content="<N>">`,
-  `<meta name="fathom-audience" content="<brief name>">`, and
-  `<meta name="fathom-visibility" content="<visibility>">`, plus
-  `<meta name="fathom-style" content="<style>">` when the view uses a named
-  style. Show the stamp to
-  readers only in a small footer at the very end of the view, marked
-  `data-literal` (its version number is not a fact): "Rendered from
-  `<record title>` v`<N>` for `<audience>`". The version stays out of the
-  title, the headings, the eyebrow, and any meta line or grid at the top; a
-  reader meets it once, in muted small type after the last of the content (on
-  paper, the foot of the last page).
+```bash
+fathom scaffold <brief> --record <dir> [--as-of <N>] [--visibility <level>] [--style <style>] > <view.html>
+```
+
+It stamps `<head>` with the version, the audience, the visibility (the brief's
+unless given), and the named style, inlining the style's stylesheet and script.
+It opens the body with the lede cited as `data-fact="lede"` and closes it with
+the "Rendered from `<record title>` v`<N>` for `<audience>`" footer, marked
+`data-literal`. It refuses (exit 1) when the record has no lede as of that
+version, or the lede is stale; revise the lede first (step 2).
+
+- **Keep the stamps where the skeleton puts them.** The version stays out of
+  the title, the headings, the eyebrow, and any meta line or grid at the top; a
+  reader meets it once, in the footer (on paper, the foot of the last page).
+  Add a style's font `<link>` from its header comment, and reshape the header
+  into the markup that comment gives.
 - **Cite every fact.** Wrap each rendered fact in an element carrying
   `data-fact="<key>"` (several keys space-separated when a sentence rests on
   more than one). A table row cites on the `<tr>`; a chart cites on its
@@ -133,10 +116,10 @@ HTML is the form `fathom check` reads; PDF and published pages print from it.
 - **Mark non-facts sparingly.** A number that isn't a fact (a step number typed
   as text, a section count in a heading) goes in an element with
   `data-literal`. The check counts these; a view full of them is hiding facts.
-- **Open with the lede, reframed for this reader.** The brief's
-  `bottom-line` says how: the state of the work and the one ask for a manager,
-  the mechanism named for an engineer. Cite it as `data-fact="lede"`, alongside
-  any fact the sentence states beyond it. When the view's bottom line departs
+- **Reframe the lede for this reader.** The skeleton holds it as recorded;
+  the brief's `bottom-line` says how to reframe it: the state of the work and
+  the one ask for a manager, the mechanism named for an engineer. Keep
+  `data-fact="lede"`, alongside any fact the sentence states beyond it. When the view's bottom line departs
   from the lede, say why in the view; a reframing that changes the conclusion
   means the lede is wrong, so revise it instead. Then the detail for the reader
   who reads on.
@@ -172,7 +155,8 @@ fathom save <view.html> --record <dir> [--name <view name>]
 
 `save` checks the view again, copies it to `views/<name>/v<N>.html` in the
 record, and logs the inputs it came from, so a later `fathom views <dir>` can
-say what has moved since. The name defaults to the brief; give one when a brief
+say what has moved since. It prints the saved file's absolute path and, under
+it, the record's `views/` folder. The name defaults to the brief; give one when a brief
 renders more than one view of the record (`--name upgrade-how-to`). A re-render
 at the same version is kept beside the earlier one, never over it.
 
@@ -217,7 +201,6 @@ how many cited facts were confirmed against a primary source, how many stay
 secondhand or inferred, and each contradiction found with how it was resolved.
 
 When the run saved more than one view, lead the report with the folder that
-holds them: the record's `views/` directory as an absolute path, on a line of
-its own and wrapped in backticks, so a terminal makes it a link that opens in
-Finder. Link each saved view by its absolute path too; `fathom save` prints the
-path relative to the record, which a terminal can't open.
+holds them, the `in <folder>` line `fathom save` printed, on a line of its own
+and wrapped in backticks, so a terminal makes it a link that opens in Finder.
+Name each saved view by the absolute path `save` printed for it.

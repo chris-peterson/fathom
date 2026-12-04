@@ -16,7 +16,7 @@ docs/extending.md    how a team adds or extends a kind
 scripts/fathom       the CLI: record, kinds, briefs, and the view check
 skills/              fathom:record, fathom:render, fathom:pdf, fathom:compact, fathom:proof, fathom:wtf, fathom:slack
 hooks/               compaction (carry a record's reasoning through it, then compact), and the tack subscriber
-guides/              long-form methods the skills name by path (verification)
+guides/              long-form methods the skills name by path (verification, visibility)
 skills/render/styles/ named view styles, one stylesheet each (how-to)
 kinds/base/framing/  writing styles (eli, ste): a brief's framing and a /fathom:wtf mode
 kinds/               the kinds fathom ships: base, session (one record per tack), and incident and release as examples
@@ -69,7 +69,8 @@ Verify a change by exercising the CLI against a scratch record outside the repo:
 - **Kinds.** Resolution through `FATHOM_KINDS`, `extends`, and brief stacking is
   in `docs/extending.md`. `fathom brief` prints the resolved stack plus every
   framing rule it names, and that output is what `fathom:render` follows.
-- **Views.** `fathom:render` writes HTML stamped with
+- **Views.** `fathom:render` starts from `fathom scaffold`, which prints a
+  skeleton with the lede cited and the footer, and writes HTML stamped with
   `<meta name="fathom-version">`, `<meta name="fathom-audience">`, and
   `<meta name="fathom-visibility">`, wrapping each fact in `data-fact="<key>"`
   and non-fact numbers in `data-literal`. `fathom check` parses that HTML and
@@ -78,7 +79,8 @@ Verify a change by exercising the CLI against a scratch record outside the repo:
   view's. `fathom save` checks a view, copies it to the record's
   `views/<name>/v<N>.html`, and logs its inputs (brief and style digests
   included) to `views/renders.jsonl`; `publish` logs where it went, and
-  `views` reports what has moved since each render. `to-pdf.py` refuses a
+  `views` reports what has moved since each render (`views --path <name>`
+  prints the latest render's absolute path). `to-pdf.py` refuses a
   stamped view unless given `--record`, and runs the check before printing.
 - **Plugin root.** Skills call the CLI as `${CLAUDE_PLUGIN_ROOT}/scripts/fathom`;
   run from a checkout, the script falls back to its own parent directory to find

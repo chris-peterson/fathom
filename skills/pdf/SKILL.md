@@ -19,7 +19,7 @@ name something else.
 
 | Source | Get HTML to print |
 | --- | --- |
-| A fathom view (an HTML file stamped `<meta name="fathom-version">`) | The path `fathom save` reported, printed with `--record <its record dir>`. A re-save at the same record version writes `views/<name>/v<N>-2.html` beside the original, so printing `v<N>.html` by its name prints the stale layout |
+| A fathom view (an HTML file stamped `<meta name="fathom-version">`) | The path `fathom views <record dir> --path <view name>` prints, which is the view's latest render, printed with `--record <its record dir>`. Don't build the path from the version: a re-save at the same version writes `v<N>-2.html` beside `v<N>.html` |
 | An artifact published in this session | The local `.html` file it was published from |
 | A claude.ai artifact URL | `Artifact` `action: "read"`; it saves the full HTML locally and names the path. Copy it into the scratchpad as `artifact.html`, the file you print and pass to `--links-from`. For a multi-file artifact, fetch the published files the page references with `paths` into the same folder, and each uploaded asset (an image or font the page loads by an asset address) with its own `path` call, using the address exactly as the page shows it; `paths` can't read uploads. A read of someone else's artifact returns a summary rather than HTML: say it can't be printed faithfully and offer a one-pager written from the summary |
 | A Claude Docs link | Not this skill: export it with the Docs connector's `export` to PDF, which keeps the doc's own layout |

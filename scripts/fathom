@@ -64,6 +64,7 @@ import subprocess
 import sys
 import time
 from datetime import date, datetime, timezone
+import html
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -911,6 +912,66 @@ def cmd_brief(args):
     print(resolved_brief(chain, args.name))
 
 
+SCAFFOLD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="fathom-version" content="{version}">
+<meta name="fathom-audience" content="{brief}">
+<meta name="fathom-visibility" content="{visibility}">
+{style_meta}<title>{title}</title>
+{style}</head>
+<body>
+<header>
+  <h1><!-- the title, for this reader --></h1>
+  <!-- The record's lede as of v{version}. Reframe it for this reader as the brief's
+       bottom-line says; keep data-fact="lede" and add the key of any fact the
+       sentence states beyond it. -->
+  <p class="lede" data-fact="lede">{lede}</p>
+</header>
+<main>
+<!-- Each fact in an element carrying data-fact="<key>"; a number that isn't a fact in data-literal. -->
+</main>
+<footer data-literal><small>Rendered from {record_title} v{version} for {brief}</small></footer>
+{script}</body>
+</html>
+"""
+
+
+def cmd_scaffold(args):
+    record = Record(args.record)
+    version = record.version if args.as_of is None else args.as_of
+    if version > record.version:
+        fail(f"the record is at v{record.version}; there is no v{version}")
+    i, _, path = find_in_chain(record.chain, "briefs", args.brief)
+    if not path:
+        fail(f"no brief {args.brief!r}; this kind has: {', '.join(sorted(listed(record.chain, 'briefs'))) or 'none'}")
+    meta, _ = front_matter(path)
+    visibility = args.visibility or meta.get("visibility")
+    if visibility not in VISIBILITY:
+        fail(f"brief {args.brief!r} names visibility {visibility!r}; pass --visibility with one of {', '.join(VISIBILITY)}")
+    lede, _, stale, _ = lede_state(record, version)
+    if lede is None:
+        fail(f"the record has no lede as of v{version}; write one (/fathom:record, step 4) and render from the new version")
+    if stale:
+        fail(f"the lede is stale as of v{version} ({'; '.join(stale)}); revise it and render from the new version")
+    style_meta = style = script = ""
+    if args.style:
+        files = {f.suffix: f for f in (PLUGIN_ROOT / "skills/render/styles").glob(f"{args.style}.*")}
+        if ".css" not in files:
+            names = sorted(f.stem for f in (PLUGIN_ROOT / "skills/render/styles").glob("*.css"))
+            fail(f"no style {args.style!r}; the named styles are: {', '.join(names) or 'none'}")
+        style_meta = f'<meta name="fathom-style" content="{args.style}">\n'
+        style = f"<style>\n{files['.css'].read_text()}</style>\n"
+        if ".js" in files:
+            script = f"<script>\n{files['.js'].read_text()}</script>\n"
+    title = html.escape(record.meta(version).get("title") or "")
+    print(SCAFFOLD.format(version=version, brief=args.brief, visibility=visibility, style_meta=style_meta,
+                          title=title, style=style, lede=html.escape(lede["fields"]["statement"]),
+                          record_title=title, script=script), end="")
+
+
 def cmd_check(args):
     return check(args.view, Record(args.record))
 
@@ -948,7 +1009,8 @@ def cmd_save(args):
         n += 1
     rel = str(dest.relative_to(record.dir))
     if dest.exists() and any(r["event"] == "rendered" and r["view"] == name and r["file"] == rel for r in log):
-        print(f"{rel}: unchanged; already saved")
+        print(f"{dest}: unchanged; already saved")
+        print(f"  in {record.views}")
         return 0
     row = {"n": len(log) + 1, "event": "rendered", "at": now(), "view": name, "file": rel, "version": version,
            "brief": brief, "brief-digest": digests[0], "style": style, "style-digest": digests[1],
@@ -963,7 +1025,8 @@ def cmd_save(args):
         if not repaired:
             dest.unlink(missing_ok=True)
         fail(f"saved nothing: could not log the render: {e}")
-    print(f"{rel}: {'logged a render an earlier save left unlogged' if repaired else 'saved'}, render {row['n']}")
+    print(f"{dest}: {'logged a render an earlier save left unlogged' if repaired else 'saved'}, render {row['n']}")
+    print(f"  in {record.views}")
     return 0
 
 
@@ -1015,6 +1078,9 @@ def staleness(record, render):
 def cmd_views(args):
     record = Record(args.record)
     log = renders(record)
+    if args.path:
+        print(record.dir / latest_render(log, args.path)["file"])
+        return 0
     names = list(dict.fromkeys(r["view"] for r in log if r["event"] == "rendered"))
     if not names:
         print(f"no saved views; record at v{record.version}")
@@ -1031,7 +1097,7 @@ def cmd_views(args):
             print(f"  published to {p}")
         for why in reasons:
             print(f"  {why}")
-    print(f"{len(names)} views, {stale} stale; record at v{record.version}")
+    print(f"{len(names)} views, {stale} stale; record at v{record.version}; in {record.views}")
     return 0
 
 
@@ -1226,6 +1292,14 @@ def build_parser():
     s.add_argument("name")
     s.set_defaults(func=cmd_brief)
 
+    s = sub.add_parser("scaffold", help="print a view's HTML skeleton: stamps, the cited lede, and the footer")
+    s.add_argument("brief")
+    s.add_argument("--record", required=True)
+    s.add_argument("--as-of", type=int, help="the record version to stamp; defaults to the latest")
+    s.add_argument("--visibility", choices=VISIBILITY, help="where the view goes; defaults to the brief's")
+    s.add_argument("--style", help="a named style, inlined with its script")
+    s.set_defaults(func=cmd_scaffold)
+
     s = sub.add_parser("check", help="check a rendered HTML view against the record")
     s.add_argument("view")
     s.add_argument("--record", required=True)
@@ -1261,6 +1335,7 @@ def build_parser():
 
     s = sub.add_parser("views", help="each saved view's latest render, and what has moved since")
     s.add_argument("record")
+    s.add_argument("--path", metavar="NAME", help="print only the absolute path of NAME's latest render")
     s.set_defaults(func=cmd_views)
     return p
 

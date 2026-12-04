@@ -413,9 +413,26 @@ title, headings, or header, so the version traces the view without competing
 with what it says.
 
 #### `VIEW-18`
-When a render saves more than one view, the system shall name the directory
-that holds them by its absolute path in its report, so the reader can open the
-folder from the terminal.
+When a view is saved, the system shall report the saved file and the record's
+views directory by their absolute paths, and a render that saves more than one
+view shall lead its report with that directory, so the reader can open either
+from the terminal.
+
+#### `VIEW-19`
+When asked for the path of a saved view by name, the system shall print the
+absolute path of its latest render, so a printer or publisher never builds the
+path from the version and picks an earlier render at the same version.
+
+#### `VIEW-20`
+When asked for a view's skeleton, the system shall print HTML stamped with the
+version, the brief, the visibility (the brief's unless one is given), and the
+named style with its files inlined, opening with the lede cited and closing
+with the footer `VIEW-17` describes, so every view starts from stamps the check
+accepts.
+
+#### `VIEW-21`
+If the record has no lede as of the version a skeleton is asked for, or its
+lede is stale, then the system shall refuse to print the skeleton and say why.
 
 ### `COMM`
 Communication style: how a view reads
