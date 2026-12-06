@@ -35,6 +35,7 @@
 
 - **Concurrent writes to one record no longer share a version.** `add`, `classify`, and `retitle` hold a lock on the record while they read its version and append, so two sessions, a hook, and a background agent can write to one record at once.
 - **`fathom save` no longer loses a render.** A brief with invalid front matter made `save` copy the view and then stop with a traceback before logging it, and every later save reported the copy as "already saved", so `views` and `publish` never saw the render. `save` now settles everything it logs before writing anything, and logs a render an earlier save left unlogged. An invalid brief is reported in one line with its file, line, and column, and `fathom kind` lists every broken brief.
+- **`/fathom:pdf` prints a multi-file artifact with its uploaded images and fonts.** They were left behind, so the PDF printed with them broken.
 - **`/fathom:pdf` prints the view `fathom save` just wrote.** A re-save at the same record version lands beside the original as `v<N>-2.html`, and printing `v<N>.html` printed the earlier layout.
 
 ## 0.2.0
