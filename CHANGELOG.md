@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Every rendered page carries its own PDF.** `fathom scaffold` adds a block that embeds the view's PDF with a Download PDF button, `fathom save` points it at `v<N>.pdf` beside the saved view and prints that path, and `/fathom:render` prints the PDF there before a page on disk or an artifact goes out. Opened from disk, the browser's viewer shows the PDF; as a claude.ai artifact, whose frame blocks embedded PDFs and download links, the page draws it with pdf.js and saves it through the artifact's `downloads` capability. The block hides itself when the page is printed. The `/tack:end` recap is published this way instead of offering a PDF separately.
+
 ## 0.3.0
 
 ### Breaking

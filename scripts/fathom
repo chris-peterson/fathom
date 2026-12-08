@@ -58,7 +58,6 @@ from contextlib import contextmanager
 import hashlib
 import json
 import os
-import shutil
 import re
 import subprocess
 import sys
@@ -921,7 +920,9 @@ SCAFFOLD = """<!doctype html>
 <meta name="fathom-audience" content="{brief}">
 <meta name="fathom-visibility" content="{visibility}">
 {style_meta}<title>{title}</title>
-{style}</head>
+{style}<style>
+{pdf_style}</style>
+</head>
 <body>
 <header>
   <h1><!-- the title, for this reader --></h1>
@@ -933,10 +934,99 @@ SCAFFOLD = """<!doctype html>
 <main>
 <!-- Each fact in an element carrying data-fact="<key>"; a number that isn't a fact in data-literal. -->
 </main>
-<footer data-literal><small>Rendered from {record_title} v{version} for {brief}</small></footer>
+{pdf}<footer data-literal><small>Rendered from {record_title} v{version} for {brief}</small></footer>
 {script}</body>
 </html>
 """
+
+
+# The view's own PDF, embedded with a download button. `save` points the
+# placeholder at the PDF named for the saved file (v<N>.pdf), which the render
+# prints beside it; the block hides in print, so that PDF doesn't hold itself.
+# Opened from disk, the browser's own viewer embeds it and a link saves it. As a
+# claude.ai artifact, whose frame blocks <object> and download links, pdf.js
+# draws the pages and the `downloads` capability saves the file; served any
+# other way, pdf.js draws them and a link to the fetched copy saves it.
+PDF_PLACEHOLDER = "fathom-view.pdf"
+PDF_JS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/"
+PDF_STYLE = """[data-fathom-pdf] { margin: 2rem 0 1rem; display: grid; gap: .75rem; }
+[data-fathom-pdf] .fathom-pdf-download { justify-self: start; padding: .45rem .9rem; border: 0; border-radius: 6px;
+  background: #1f6feb; color: #fff; font: 600 .9rem/1.2 system-ui, sans-serif; cursor: pointer; }
+[data-fathom-pdf] .fathom-pdf-download:focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
+[data-fathom-pdf] .fathom-pdf-pages { display: grid; gap: .75rem; min-width: 0; }
+[data-fathom-pdf] .fathom-pdf-pages canvas { display: block; width: 100%; max-width: 52rem; height: auto; border: 1px solid #8884;
+  border-radius: 6px; background: #fff; }
+[data-fathom-pdf] object { display: block; width: 100%; height: 80vh; border: 1px solid #8884; border-radius: 6px; }
+[data-fathom-pdf] .fathom-pdf-note { margin: 0; font-size: .85rem; opacity: .75; }
+@media print { [data-fathom-pdf] { display: none !important; } }
+"""
+PDF_BLOCK = """<aside class="fathom-pdf" data-fathom-pdf="@PDF@" aria-label="PDF copy">
+  <button type="button" class="fathom-pdf-download">Download PDF</button>
+  <div class="fathom-pdf-pages"></div>
+  <p class="fathom-pdf-note" hidden></p>
+</aside>
+<script>
+(() => {
+  const box = document.querySelector("[data-fathom-pdf]");
+  const src = box.dataset.fathomPdf, name = src.split("/").pop();
+  const button = box.querySelector(".fathom-pdf-download"), pages = box.querySelector(".fathom-pdf-pages");
+  const note = box.querySelector(".fathom-pdf-note");
+  const say = text => { note.textContent = text; note.hidden = false; };
+  const link = (href, tab) => {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = name;
+    if (tab) a.target = "_blank";  // a page from disk has no origin, so the browser opens the PDF rather than saving it
+    a.click();
+  };
+  if (location.protocol === "file:") {
+    const frame = document.createElement("object");
+    frame.data = src;
+    frame.type = "application/pdf";
+    pages.replaceChildren(frame);
+    button.addEventListener("click", () => link(src, true));
+    return;
+  }
+  const blob = fetch(src).then(r => { if (!r.ok) throw new Error(r.statusText); return r.blob(); });
+  let saver = null;
+  if (window.claude?.use) window.claude.use("downloads").then(d => { saver = d; }, () => {});
+  button.addEventListener("click", async () => {
+    try {
+      const file = await blob;
+      if (saver) await saver.save({filename: name, data: file});
+      else link(URL.createObjectURL(file));
+    } catch (e) {
+      if (e?.code === "declined" || e?.code === "rate_limited") return;
+      say("This page can't save the PDF here.");
+    }
+  });
+  const load = url => new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = url;
+    s.onload = ok;
+    s.onerror = fail;
+    document.head.append(s);
+  });
+  Promise.all([blob, load("@PDFJS@pdf.min.js"), load("@PDFJS@pdf.worker.min.js")])
+    .then(async ([file]) => {
+      const pdf = await pdfjsLib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
+      const drawn = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n), view = page.getViewport({scale: 2});
+        const canvas = document.createElement("canvas");
+        canvas.width = view.width;
+        canvas.height = view.height;
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", `Page ${n} of ${pdf.numPages}`);
+        await page.render({canvasContext: canvas.getContext("2d"), viewport: view}).promise;
+        drawn.push(canvas);
+      }
+      pages.replaceChildren(...drawn);
+    })
+    .catch(() => say("The PDF preview didn't load; Download PDF still saves it."));
+})();
+</script>
+""".replace("@PDF@", PDF_PLACEHOLDER).replace("@PDFJS@", PDF_JS)
 
 
 def cmd_scaffold(args):
@@ -969,7 +1059,7 @@ def cmd_scaffold(args):
     title = html.escape(record.meta(version).get("title") or "")
     print(SCAFFOLD.format(version=version, brief=args.brief, visibility=visibility, style_meta=style_meta,
                           title=title, style=style, lede=html.escape(lede["fields"]["statement"]),
-                          record_title=title, script=script), end="")
+                          record_title=title, script=script, pdf_style=PDF_STYLE, pdf=PDF_BLOCK), end="")
 
 
 def cmd_check(args):
@@ -1001,9 +1091,12 @@ def cmd_save(args):
     digests = brief_digest(record.chain, brief), style_digest(style)
     log = renders(record)
     folder = record.views / name
-    content, n = src.read_bytes(), 1
+    raw, n = src.read_bytes(), 1
+    embeds_pdf = PDF_PLACEHOLDER.encode() in raw
     while True:
-        dest = folder / f"v{version}{'' if n == 1 else f'-{n}'}{src.suffix}"
+        stem = f"v{version}{'' if n == 1 else f'-{n}'}"
+        dest = folder / f"{stem}{src.suffix}"
+        content = raw.replace(PDF_PLACEHOLDER.encode(), f"{stem}.pdf".encode())
         if not dest.exists() or dest.read_bytes() == content:
             break
         n += 1
@@ -1011,6 +1104,8 @@ def cmd_save(args):
     if dest.exists() and any(r["event"] == "rendered" and r["view"] == name and r["file"] == rel for r in log):
         print(f"{dest}: unchanged; already saved")
         print(f"  in {record.views}")
+        if embeds_pdf:
+            print(f"  pdf {dest.with_suffix('.pdf')}")
         return 0
     row = {"n": len(log) + 1, "event": "rendered", "at": now(), "view": name, "file": rel, "version": version,
            "brief": brief, "brief-digest": digests[0], "style": style, "style-digest": digests[1],
@@ -1018,7 +1113,7 @@ def cmd_save(args):
     repaired = dest.exists()  # left by an earlier save that failed after copying; log it now
     if not repaired:
         folder.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dest)
+        dest.write_bytes(content)
     try:
         append_jsonl(record.views / "renders.jsonl", [row])
     except OSError as e:
@@ -1027,6 +1122,8 @@ def cmd_save(args):
         fail(f"saved nothing: could not log the render: {e}")
     print(f"{dest}: {'logged a render an earlier save left unlogged' if repaired else 'saved'}, render {row['n']}")
     print(f"  in {record.views}")
+    if embeds_pdf:
+        print(f"  pdf {dest.with_suffix('.pdf')}")
     return 0
 
 

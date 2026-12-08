@@ -98,9 +98,11 @@ fathom scaffold <brief> --record <dir> [--as-of <N>] [--visibility <level>] [--s
 
 It stamps `<head>` with the version, the audience, the visibility (the brief's
 unless given), and the named style, inlining the style's stylesheet and script.
-It opens the body with the lede cited as `data-fact="lede"` and closes it with
-the "Rendered from `<record title>` v`<N>` for `<audience>`" footer, marked
-`data-literal`. It refuses (exit 1) when the record has no lede as of that
+It opens the body with the lede cited as `data-fact="lede"`, puts the view's
+PDF block (`data-fathom-pdf`) after `<main>`, and closes with the "Rendered
+from `<record title>` v`<N>` for `<audience>`" footer, marked `data-literal`.
+Leave the PDF block as it is, below the content: `save` points it at the PDF
+step 7 prints, and it hides itself when the page is printed. It refuses (exit 1) when the record has no lede as of that
 version, or the lede is stale; revise the lede first (step 2).
 
 - **Keep the stamps where the skeleton puts them.** The version stays out of
@@ -156,7 +158,8 @@ fathom save <view.html> --record <dir> [--name <view name>]
 `save` checks the view again, copies it to `views/<name>/v<N>.html` in the
 record, and logs the inputs it came from, so a later `fathom views <dir>` can
 say what has moved since. It prints the saved file's absolute path and, under
-it, the record's `views/` folder. The name defaults to the brief; give one when a brief
+it, the record's `views/` folder and the `pdf` path the view's PDF block now
+points at (`v<N>.pdf` beside `v<N>.html`). The name defaults to the brief; give one when a brief
 renders more than one view of the record (`--name upgrade-how-to`). A re-render
 at the same version is kept beside the earlier one, never over it.
 
@@ -168,11 +171,25 @@ chat post each reach whoever holds the link or the channel. When the
 destination is wider, stop and ask: render again at the wider visibility (step
 4 leaves out what can't go), or publish somewhere narrower.
 
+**An HTML page always carries its PDF.** Before a page on disk or an artifact
+goes out, print the saved view to the `pdf` path `save` reported, so the page's
+PDF block shows it and its Download PDF button saves it:
+
+```bash
+${CLAUDE_PLUGIN_ROOT}/skills/pdf/scripts/to-pdf.py <saved view.html> <its pdf path> --record <dir>
+```
+
+It re-checks the view and fits one US Letter page by default. On exit 3 (too
+long for one page) print it again with `--paginate`: this PDF is a copy of the
+page, so it keeps every section rather than condensing. On exit 4 (content runs
+past the margin) fix the width with a `--css` override as `/fathom:pdf` step 3
+describes.
+
 | Format | How |
 | --- | --- |
-| A page on disk | The saved file in `views/`; under `.fathom/` it stays out of commits with the record |
-| A shared web page | Publish the saved HTML with the `Artifact` tool |
-| PDF | `/fathom:pdf` with the saved view and `--record`; it re-checks before printing |
+| A page on disk | The saved file in `views/`, with its PDF beside it; under `.fathom/` both stay out of commits with the record. Opened from disk, the browser's own viewer embeds the PDF, and the button opens it in a new tab to save |
+| A shared web page | Publish the saved HTML with the `Artifact` tool, with `files: {"<pdf file name>": "<its pdf path>"}` (the name the block points at, as `v<N>.pdf`) and `capabilities: {downloads: true}`. The artifact frame blocks embedded PDFs and download links, so the block draws the PDF's pages with pdf.js and saves it through the `downloads` capability |
+| PDF on its own | `/fathom:pdf` with the saved view and `--record`; it re-checks before printing |
 | A Markdown page on a site that renders its inline HTML (docsify, for one) | Write the page itself as the view, and check the `.md`: the stamps go in as `<meta>` tags, each fact in an HTML element carrying its `data-fact` (a block, or a `<span>` inside a heading), so the published file is the checked one. A plain `#` line holding a number fails the check; cite it with a `<span>`, and strip the tags wherever the site reads the heading as text. Save the `.md` too |
 | Other Markdown, slides, a chat post, a word-processor document | Convert from the checked HTML, keeping every fact as the view states it, and say in the report that the converted copy is outside the check |
 
@@ -195,7 +212,7 @@ offer to record any new fact it carries and render again.
 ## 8. Report
 
 Name each view with its brief, version, visibility, and format, linked to where
-it lives, the `fathom check` result line, what each view leaves out with the
+it lives, with its PDF's path, the `fathom check` result line, what each view leaves out with the
 view that carries it, and each fact left out for its visibility. Then the vet:
 how many cited facts were confirmed against a primary source, how many stay
 secondhand or inferred, and each contradiction found with how it was resolved.

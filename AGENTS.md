@@ -77,7 +77,9 @@ Verify a change by exercising the CLI against a scratch record outside the repo:
   fails any visible number whose digits none of its cited rows hold as of the
   stamped version, and any cited row whose `visibility` is narrower than the
   view's. `fathom save` checks a view, copies it to the record's
-  `views/<name>/v<N>.html`, and logs its inputs (brief and style digests
+  `views/<name>/v<N>.html`, points the scaffold's PDF block at `v<N>.pdf`
+  beside it (which the render prints, so every page and artifact embeds its
+  PDF with a download button), and logs its inputs (brief and style digests
   included) to `views/renders.jsonl`; `publish` logs where it went, and
   `views` reports what has moved since each render (`views --path <name>`
   prints the latest render's absolute path). `to-pdf.py` refuses a

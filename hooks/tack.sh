@@ -66,8 +66,8 @@ MSG
 fathom: before handing off the retrospective, close out each session record this session kept:
 $(printf '%s\n' "$records" | sed 's/^/- /')
 1. Record any outcome, decision, or open action still missing, and revise the lede to where the work now stands against its goal.
-2. Render the \`recap\` brief (/fathom:render) as a polished page, save it, and publish it as an artifact.
-3. Offer a PDF (/fathom:pdf) and, when the retrospective is written, a link to the recap from it.
+2. Render the \`recap\` brief (/fathom:render) as a polished page, save it, print its PDF, and publish it as an artifact with the PDF embedded.
+3. When the retrospective is written, offer a link to the recap from it.
 MSG
     ;;
 esac

@@ -278,7 +278,8 @@ work stands.
 #### `SESSION-04`
 When `/tack:end` runs, before the retrospective is handed off, the system shall
 revise the lede, render the `recap` brief as a polished page, publish it as an
-artifact, and offer a PDF and a link to it from the retrospective.
+artifact with its PDF embedded (`FORMAT-14`), and offer a link to it from the
+retrospective.
 
 #### `SESSION-05`
 The system shall react to tack without tack knowing fathom exists, matching a
@@ -426,13 +427,20 @@ path from the version and picks an earlier render at the same version.
 #### `VIEW-20`
 When asked for a view's skeleton, the system shall print HTML stamped with the
 version, the brief, the visibility (the brief's unless one is given), and the
-named style with its files inlined, opening with the lede cited and closing
-with the footer `VIEW-17` describes, so every view starts from stamps the check
-accepts.
+named style with its files inlined, opening with the lede cited, then a block
+that embeds the view's PDF with a button that downloads it (`FORMAT-14`), and
+closing with the footer `VIEW-17` describes, so every view starts from stamps
+the check accepts.
 
 #### `VIEW-21`
 If the record has no lede as of the version a skeleton is asked for, or its
 lede is stale, then the system shall refuse to print the skeleton and say why.
+
+#### `VIEW-22`
+When a view that embeds its PDF is saved, the system shall point the embed at
+the PDF named for the saved file (`v<N>.pdf` beside `v<N>.html`, `v<N>-2.pdf`
+beside `v<N>-2.html`) and report that path, so each saved render pairs with its
+own PDF.
 
 ### `COMM`
 Communication style: how a view reads
@@ -613,6 +621,12 @@ the shape its content already has, and review the rendered page's design
 (balanced columns, no label or code line wrapping, no large empty region, a
 clear hierarchy) as well as its fit, rendering again until the design passes
 before the page is delivered.
+
+#### `FORMAT-14`
+When a view is delivered as an HTML page, whether a page on disk or a published
+artifact, the system shall print the checked view to PDF beside it and embed
+that PDF in the page with a button that downloads it, working within what the
+page's host allows, and shall leave the embed out of the printed PDF.
 
 ### `PROOF`
 Ruling on a claim
