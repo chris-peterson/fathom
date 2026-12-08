@@ -130,6 +130,8 @@ version, or the lede is stale; revise the lede first (step 2).
 - **Say what's left out and link the view that has it.** The brief's
   `leaves-out` and `links-to` name both. Link the other view's file or URL when
   it exists; otherwise name it and offer to render it.
+- **Lay out a page meant to print** by `/fathom:pdf` step 4's design rules,
+  and review its preview against that skill's design checks before saving.
 - **Present, don't compute.** Converting a timestamp to the audience's zone and
   formatting a number are presentation. A difference, a sum, or a rate is a new
   fact: record it as a `measure` first.

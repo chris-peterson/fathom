@@ -40,10 +40,12 @@ a { color: inherit; text-decoration: underline; text-decoration-color: var(--acc
 .verdict.warn { border-color: var(--warn); background: var(--warn-bg); }
 .verdict.bad { border-color: var(--bad); background: var(--bad-bg); }
 .verdict .eyebrow { color: inherit; }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110pt, 1fr)); gap: 6pt;
+/* Each label sits right under its number, every label starting at the same height. */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110pt, 1fr)); gap: 6pt; align-items: start;
   background: var(--tint); padding: 6pt 8pt; margin-bottom: var(--gap); }
-.facts b { display: block; font-size: 12pt; }
-.facts span { color: var(--muted); font-size: 8pt; }
+.facts b { display: block; font-size: 12pt; line-height: 1.1; }
+.facts span { display: block; margin-top: 1pt; color: var(--muted); font-size: 8pt; line-height: 1.25; }
+.facts small { display: block; color: var(--muted); font-size: 7pt; }
 table { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.25; margin-bottom: 6pt; }
 th, td { text-align: left; vertical-align: top; padding: 2.5pt 5pt; border-bottom: 1px solid var(--rule); }
 th { color: var(--muted); font-weight: 600; }
@@ -83,7 +85,7 @@ footer { margin-top: var(--gap); border-top: 1px solid var(--rule); padding-top:
 </div>
 
 <div class="facts">
-  <div><b>{{value}}</b><span>{{label}}</span></div>
+  <div><b>{{value}}</b><span>{{what is counted, a few words}}</span><small>{{qualifier, when there is one}}</small></div>
 </div>
 
 <section>

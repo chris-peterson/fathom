@@ -121,6 +121,13 @@ rules below say what goes on the page; the plan says where it goes.
   carries them. Use the template's facts strip, tables, comparison bars, and two
   columns as fits the content, and add CSS for patterns the template lacks. A
   table of a few narrow columns goes in a column, not stretched across the page.
+- **Each figure reads with its label.** A big number with nothing beside it
+  says nothing, so a strip of figures keeps each label right under its number,
+  every label starting at the same height, and the label short: what is
+  counted, in a few words on one line ("projects ran Terraform"). A qualifier
+  (the window, "repos checked so far") goes on a second line in smaller type,
+  or once under the strip when every figure shares it. A label that needs a
+  sentence isn't a figure: state it in a list or a table row instead.
 - **Sort rows by the number the reader compares**, largest first, ties
   alphabetical.
 - **Explain each count where it's counted.** Each category row carries the
@@ -247,6 +254,10 @@ preview's design as well as its fit:
   label, or trade the table for another shape.
 - **No code lines wrapping.** `print.css` wraps every `pre`, so a command block
   needs `white-space: pre !important` and a font size its longest line fits in.
+- **Every figure is read with its label**: each number's label sits right under
+  it, at the same height as its neighbors' labels, and fits a line or two. A
+  number whose label sits far below it, or lower than the rest, reads as a bare
+  number.
 - **No large empty regions** inside the page; a short page ending early is fine.
 - **Clear hierarchy**: the H1, then the takeaway, then the body, read in that
   order at a glance.
