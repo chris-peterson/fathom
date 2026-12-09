@@ -18,6 +18,7 @@ skills/              fathom:record, fathom:render, fathom:pdf, fathom:compact, f
 hooks/               compaction (carry a record's reasoning through it, then compact), and the tack subscriber
 guides/              long-form methods the skills name by path (verification, visibility)
 skills/render/styles/ named view styles, one stylesheet each (how-to)
+skills/render/charts/ chart templates a view inlines, each a stylesheet, script, and guide (flow-dots)
 kinds/base/framing/  writing styles (eli, ste): a brief's framing and a /fathom:wtf mode
 kinds/               the kinds fathom ships: base, session (one record per tack), and incident and release as examples
 ```
@@ -73,14 +74,16 @@ Verify a change by exercising the CLI against a scratch record outside the repo:
   skeleton with the lede cited and the footer, and writes HTML stamped with
   `<meta name="fathom-version">`, `<meta name="fathom-audience">`, and
   `<meta name="fathom-visibility">`, wrapping each fact in `data-fact="<key>"`
-  and non-fact numbers in `data-literal`. `fathom check` parses that HTML and
-  fails any visible number whose digits none of its cited rows hold as of the
+  and non-fact numbers in `data-literal`. A chart template (`scaffold
+  --chart`) draws only from the view's tables of cited rows, so the check
+  covers what it draws. `fathom check` parses that HTML and fails any visible
+  number whose digits none of its cited rows hold as of the
   stamped version, and any cited row whose `visibility` is narrower than the
   view's. `fathom save` checks a view, copies it to the record's
   `views/<name>/v<N>.html`, points the scaffold's PDF block at `v<N>.pdf`
   beside it (which the render prints, so every page and artifact embeds its
-  PDF with a download button), and logs its inputs (brief and style digests
-  included) to `views/renders.jsonl`; `publish` logs where it went, and
+  PDF with a download button), and logs its inputs (brief, style, and chart
+  digests included) to `views/renders.jsonl`; `publish` logs where it went, and
   `views` reports what has moved since each render (`views --path <name>`
   prints the latest render's absolute path). `to-pdf.py` refuses a
   stamped view unless given `--record`, and runs the check before printing.

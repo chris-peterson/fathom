@@ -19,7 +19,8 @@ rests on has changed or been retracted since; each view opens with it.
 Views live apart from the facts, in the record's views/ directory: each saved
 view at views/<name>/v<N>.html, and views/renders.jsonl logging every save with
 the inputs it came from (record version, brief and its digest, style and its
-digest, format, visibility) and every publish with where it went. Deleting
+digest, any chart templates and their digest, format, visibility) and every
+publish with where it went. Deleting
 views/ loses no fact.
 
 Kinds are looked up by name in each directory of FATHOM_KINDS
@@ -906,6 +907,19 @@ def style_digest(style):
     return digest("".join(f.read_text() for f in files)) if files else None
 
 
+CHARTS = PLUGIN_ROOT / "skills/render/charts"
+
+
+def chart_files(name):
+    """A chart template is its stylesheet and script; its .md guide is for the renderer, not the page."""
+    return {f.suffix: f for f in sorted(CHARTS.glob(f"{name}.*")) if f.suffix in (".css", ".js")}
+
+
+def chart_digest(charts):
+    files = [f for name in sorted(charts) for f in chart_files(name).values()]
+    return digest("".join(f.read_text() for f in files)) if files else None
+
+
 def cmd_brief(args):
     chain = Record(args.dir).chain if args.dir else kind_chain(args.kind)
     print(resolved_brief(chain, args.name))
@@ -1056,6 +1070,17 @@ def cmd_scaffold(args):
         style = f"<style>\n{files['.css'].read_text()}</style>\n"
         if ".js" in files:
             script = f"<script>\n{files['.js'].read_text()}</script>\n"
+    charts = list(dict.fromkeys(args.chart or []))
+    for name in charts:
+        files = chart_files(name)
+        if ".js" not in files:
+            names = sorted(f.stem for f in CHARTS.glob("*.js"))
+            fail(f"no chart {name!r}; the chart templates are: {', '.join(names) or 'none'}")
+        if ".css" in files:
+            style += f"<style>\n{files['.css'].read_text()}</style>\n"
+        script += f"<script>\n{files['.js'].read_text()}</script>\n"
+    if charts:
+        style_meta += f'<meta name="fathom-charts" content="{" ".join(charts)}">\n'
     title = html.escape(record.meta(version).get("title") or "")
     print(SCAFFOLD.format(version=version, brief=args.brief, visibility=visibility, style_meta=style_meta,
                           title=title, style=style, lede=html.escape(lede["fields"]["statement"]),
@@ -1088,7 +1113,8 @@ def cmd_save(args):
         fail(f"view name {name!r} must be lowercase letters, digits, and hyphens")
     # Everything that can fail runs before anything is written: a file in views/
     # without its renders.jsonl row is a render that `views` and `publish` can't see.
-    digests = brief_digest(record.chain, brief), style_digest(style)
+    charts = (stamps.get("fathom-charts") or "").split()
+    digests = brief_digest(record.chain, brief), style_digest(style), chart_digest(charts)
     log = renders(record)
     folder = record.views / name
     raw, n = src.read_bytes(), 1
@@ -1109,6 +1135,7 @@ def cmd_save(args):
         return 0
     row = {"n": len(log) + 1, "event": "rendered", "at": now(), "view": name, "file": rel, "version": version,
            "brief": brief, "brief-digest": digests[0], "style": style, "style-digest": digests[1],
+           **({"charts": charts, "charts-digest": digests[2]} if charts else {}),
            "format": {".md": "markdown"}.get(src.suffix, src.suffix.lstrip(".")), "visibility": stamps["fathom-visibility"]}
     repaired = dest.exists()  # left by an earlier save that failed after copying; log it now
     if not repaired:
@@ -1169,6 +1196,8 @@ def staleness(record, render):
         reasons.append(f"brief {render['brief']!r} changed")
     if render.get("style-digest") and style_digest(render["style"]) != render["style-digest"]:
         reasons.append(f"style {render['style']!r} changed")
+    if render.get("charts-digest") and chart_digest(render["charts"]) != render["charts-digest"]:
+        reasons.append(f"chart template {', '.join(repr(c) for c in render['charts'])} changed")
     return reasons
 
 
@@ -1395,6 +1424,7 @@ def build_parser():
     s.add_argument("--as-of", type=int, help="the record version to stamp; defaults to the latest")
     s.add_argument("--visibility", choices=VISIBILITY, help="where the view goes; defaults to the brief's")
     s.add_argument("--style", help="a named style, inlined with its script")
+    s.add_argument("--chart", action="append", help="a chart template to inline, such as flow-dots; repeatable")
     s.set_defaults(func=cmd_scaffold)
 
     s = sub.add_parser("check", help="check a rendered HTML view against the record")

@@ -1,0 +1,172 @@
+/* The `flow-dots` chart: things flowing through the stages of a path, as dots travelling the links
+   between nodes. Each node's ring splits what passes through it by status, and tabs step through the
+   states the work moves through. flow-dots.md says when to use it; flow-dots.js draws it.
+
+   Inline this file in the view's <style> and flow-dots.js in a <script> at the end of <body>, which
+   `fathom scaffold --chart flow-dots` does. It takes the page's font and sets its own colors, so it
+   sits in any style. The script reads its data from the tables below, so every number it draws is
+   one `fathom check` read; without the script, or on paper, the tables are the chart.
+
+   Markup it reads:
+     <figure class="flowdots" id="…">
+       <figcaption><h3>…</h3><p>How to read it</p></figcaption>
+       <ol class="fd-statuses">                         best first; tones by position, or data-tone
+         <li data-status="ok"><b>Verified</b> what it means</li>    good | provisional | warning |
+         <li data-status="bad"><b>Unverifiable</b> …</li>           serious | critical | neutral
+       </ol>
+       <section class="fd-stage">                       one per state; two or more become tabs
+         <h4 class="fd-name">Today</h4> <p class="fd-when">done</p>
+         <div class="fd-note"><p>What this step changes, cited.</p></div>
+         <dl class="fd-notes"><dt>node name</dt><dd>its note in this step</dd></dl>   optional
+         <table>
+           <thead><tr><th data-fd="series">Tool</th>                 dot color; optional
+             <th data-fd="node">Release</th> <th data-fd="node" data-fd-order="fixed">Kept in</th>
+             <th data-fd="node">Run by</th>                          two or more, left to right
+             <th data-fd="weight" data-fd-one="project">Projects</th><th data-fd="status">Status</th></tr></thead>
+           <tbody><tr data-fact="key" data-id="stable id across stages">…</tr></tbody>
+         </table>
+       </section>
+       <dl class="fd-notes">…</dl>                       notes for every step; optional
+     </figure> */
+
+.flowdots {
+  color-scheme: light;
+  --fd-surface: #fcfcfb; --fd-ink: #1d1f22; --fd-muted: #5d6067; --fd-rule: #dcdcd6; --fd-track: #ecebe6;
+  --fd-accent: #2a78d6;
+  /* Series: the reference categorical order, which validates all-pairs for the first three. */
+  --fd-s1: #2a78d6; --fd-s2: #eb6834; --fd-s3: #1baf7a; --fd-s4: #eda100; --fd-s5: #e87ba4;
+  /* Status: fixed steps, distinct from the series, best to worst. */
+  --fd-good: #0ca30c; --fd-provisional: #6250d6; --fd-warning: #fab219; --fd-serious: #ec835a; --fd-critical: #d03b3b; --fd-neutral: #8c8f95;
+  --fd-edge-opacity: 0.16;
+  margin: 1.5rem 0; padding: 20px; display: grid; gap: 14px; min-width: 0;
+  background: var(--fd-surface); color: var(--fd-ink); border: 1px solid var(--fd-rule); border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .flowdots {
+    color-scheme: dark;
+    --fd-surface: #1a1a19; --fd-ink: #f0efec; --fd-muted: #b4b3aa; --fd-rule: #34342f; --fd-track: #2a2a27;
+    --fd-accent: #3987e5;
+    --fd-s1: #3987e5; --fd-s2: #d95926; --fd-s3: #199e70; --fd-s4: #c98500; --fd-s5: #d55181;
+    --fd-provisional: #9085e9; --fd-neutral: #7d8088; --fd-edge-opacity: 0.22;
+  }
+}
+:root[data-theme="dark"] .flowdots {
+  color-scheme: dark;
+  --fd-surface: #1a1a19; --fd-ink: #f0efec; --fd-muted: #b4b3aa; --fd-rule: #34342f; --fd-track: #2a2a27;
+  --fd-accent: #3987e5;
+  --fd-s1: #3987e5; --fd-s2: #d95926; --fd-s3: #199e70; --fd-s4: #c98500; --fd-s5: #d55181;
+  --fd-provisional: #9085e9; --fd-neutral: #7d8088; --fd-edge-opacity: 0.22;
+}
+.flowdots > figcaption { display: grid; gap: 6px; }
+.flowdots > figcaption > * { margin: 0; }
+.flowdots > figcaption p { color: var(--fd-muted); max-width: 72ch; }
+.flowdots table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+.flowdots th, .flowdots td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--fd-rule); vertical-align: top; }
+.flowdots th { color: var(--fd-muted); font-weight: 600; }
+.flowdots [data-fd="weight"], .flowdots .fd-num { text-align: right; }
+.flowdots button:focus-visible, .flowdots summary:focus-visible, .flowdots .fd-node:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: 2px; }
+
+/* Steps as tabs, numbered because they are a sequence; the number is a counter, not text to check. */
+.fd-tabs { display: grid; grid-template-columns: repeat(var(--fd-stages), minmax(0, 1fr)); border: 1px solid var(--fd-rule); border-radius: 8px; overflow: hidden; counter-reset: fd-step; }
+.fd-tabs [role=tab] { counter-increment: fd-step; display: grid; gap: 2px; align-content: start; padding: 10px 14px; border: 0; border-left: 1px solid var(--fd-rule); background: var(--fd-track); color: var(--fd-muted); text-align: left; font: inherit; font-size: 0.84rem; cursor: pointer; }
+.fd-tabs [role=tab]:first-child { border-left: 0; }
+.fd-tabs [role=tab] b { color: var(--fd-ink); font-size: 1rem; }
+.fd-tabs [role=tab] b::before { content: counter(fd-step) "  "; color: var(--fd-muted); font-weight: 400; white-space: pre; }
+.fd-tabs [role=tab][aria-selected=true] { background: var(--fd-surface); box-shadow: inset 0 -3px 0 var(--fd-accent); }
+.fd-tabs [role=tab]:focus-visible { outline-offset: -3px; }
+@media (max-width: 640px) { .fd-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fd-tabs [role=tab]:nth-child(odd) { border-left: 0; } .fd-tabs [role=tab]:nth-child(n+3) { border-top: 1px solid var(--fd-rule); } }
+
+/* Every step's text sits in one grid cell, so the tallest sets the height and a tab never moves the chart. */
+.fd-stack { display: grid; }
+.fd-stack > * { grid-area: 1 / 1; min-width: 0; }
+.fd-live .fd-stack > :not([data-active]) { visibility: hidden; }
+.fd-live .fd-stage .fd-notes, .fd-live > .fd-notes { display: none; }
+.fd-live .fd-tabs ~ .fd-stack .fd-name, .fd-live .fd-tabs ~ .fd-stack .fd-when { display: none; }
+.fd-stage > * { margin: 0; }
+.fd-note { font-size: 0.94rem; max-width: 80ch; }
+.fd-note > * { margin: 0 0 6px; }
+
+.fd-summary { display: grid; gap: 8px; align-content: start; font-size: 0.88rem; }
+.fd-summary p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.fd-muted { color: var(--fd-muted); }
+.fd-bar { display: flex; height: 14px; border-radius: 4px; background: var(--fd-track); overflow: hidden; }
+.fd-bar .seg { display: block; height: 100%; flex-shrink: 0; box-shadow: inset -2px 0 0 var(--fd-surface); transition: flex-basis .45s ease; }
+.fd-bar.fd-ghost { height: 4px; margin-top: -6px; opacity: .55; background: transparent; }
+.fd-bar .seg.gone { background: repeating-linear-gradient(135deg, var(--fd-muted) 0 2px, transparent 2px 6px); opacity: .6; }
+.fd-counts [data-tone] i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--tone); }
+.fd-counts [data-tone="gone"] i { background: repeating-linear-gradient(135deg, var(--fd-muted) 0 2px, transparent 2px 4px); }
+.fd-moves em { font-style: normal; font-weight: 600; color: var(--fd-ink); text-decoration: underline 2px var(--tone); text-underline-offset: 3px; }
+.fd-moves .worse b { color: var(--fd-critical); }
+[data-tone="good"] { --tone: var(--fd-good); } [data-tone="provisional"] { --tone: var(--fd-provisional); }
+[data-tone="warning"] { --tone: var(--fd-warning); } [data-tone="serious"] { --tone: var(--fd-serious); }
+[data-tone="critical"] { --tone: var(--fd-critical); } [data-tone="neutral"] { --tone: var(--fd-neutral); }
+.fd-bar .seg[data-tone] { background: var(--tone); }
+.fd-bar .seg[data-tone="provisional"] { background: repeating-linear-gradient(135deg, var(--tone) 0 6px, color-mix(in srgb, var(--tone) 35%, var(--fd-surface)) 6px 9px); }
+
+/* Filters are chips, not tabs: a struck-through chip is a series switched off. */
+.fd-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; border: 0; margin: 0; padding: 0; }
+.fd-filter legend { float: left; margin-right: 6px; padding: 0; font-size: 0.85rem; color: var(--fd-muted); }
+.fd-filter label { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 8px; border: 1px solid var(--fd-rule); border-radius: 99px; font-size: 0.88rem; cursor: pointer; user-select: none; }
+.fd-filter input { position: absolute; opacity: 0; pointer-events: none; }
+.fd-filter i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--c); background: var(--c); }
+.fd-filter label:has(input:not(:checked)) { color: var(--fd-muted); border-style: dashed; text-decoration: line-through; }
+.fd-filter label:has(input:not(:checked)) i { background: transparent; }
+.fd-filter label:has(input:focus-visible) { outline: 2px solid var(--fd-accent); outline-offset: 2px; }
+
+.fd-plot { position: relative; overflow-x: auto; }
+.fd-plot > svg { position: relative; z-index: 1; display: block; width: 100%; min-width: 760px; height: auto; }
+.fd-plot > canvas { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+.fd-plot svg text { fill: var(--fd-ink); font-size: 12.5px; }
+.fd-plot svg .fd-node text { paint-order: stroke; stroke: var(--fd-surface); stroke-width: 4px; stroke-linejoin: round; stroke-opacity: .9; }
+.fd-plot svg .fd-count { fill: var(--fd-muted); font-size: 11px; }
+.fd-plot svg .fd-col { fill: var(--fd-muted); font-size: 11.5px; font-weight: 600; }
+.fd-plot svg .fd-edge { fill: none; stroke-opacity: var(--fd-edge-opacity); transition: stroke-opacity .15s; }
+.fd-plot svg.focused .fd-edge { stroke-opacity: .04; }
+.fd-plot svg.focused .fd-edge.on { stroke-opacity: .45; }
+.fd-plot svg .fd-node { cursor: pointer; }
+.fd-plot svg .fd-node:focus { outline: none; }
+.fd-plot svg .fd-node:focus-visible .fd-hole { stroke: var(--fd-accent); stroke-width: 2; }
+.fd-plot svg.focused .fd-node { opacity: .3; }
+.fd-plot svg.focused .fd-node.on { opacity: 1; }
+.fd-plot svg .fd-hole { fill: var(--fd-surface); }
+.fd-plot svg .fd-idle { fill: none; stroke: var(--fd-muted); stroke-width: 2; stroke-dasharray: 3 3; }
+.fd-plot svg .idle text { fill: var(--fd-muted); }
+.fd-plot svg .fd-halo, .fd-halo-key { fill: color-mix(in srgb, var(--fd-accent) 22%, transparent); stroke: var(--fd-accent); stroke-width: 2; }
+.fd-plot svg .new > text:not(.fd-gain) { fill: var(--fd-accent); font-weight: 700; }
+.fd-plot svg .fd-gain, .fd-newkey .fd-gain { fill: var(--fd-good); color: var(--fd-good); font-weight: 700; font-size: 12px; }
+
+.fd-tip { position: absolute; z-index: 3; width: min(300px, 80vw); display: grid; gap: 4px; padding: 10px 12px; background: var(--fd-surface); color: var(--fd-ink); border: 1px solid var(--fd-rule); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .14); font-size: 0.82rem; line-height: 1.4; }
+.fd-tip[hidden] { display: none; }
+.fd-tip > b { font-size: 0.9rem; padding-right: 34px; }
+.fd-tip .fd-note > * { margin: 0; }
+.fd-tip ul { list-style: none; margin: 2px 0; padding: 6px 0; border-block: 1px solid var(--fd-rule); display: grid; gap: 2px; }
+.fd-tip li { display: flex; justify-content: space-between; gap: 10px; }
+.fd-tip li [data-tone] { font-weight: 600; text-decoration: underline 2px var(--tone); text-underline-offset: 3px; }
+.fd-tip li.fd-by { color: var(--fd-muted); }
+.fd-tip li.fd-by:first-of-type, .fd-tip li:not(.fd-by) + .fd-by { margin-top: 4px; }
+.fd-copy { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border-radius: 6px; border: 1px solid var(--fd-rule); background: var(--fd-track); color: var(--fd-muted); cursor: pointer; }
+.fd-copy:hover { color: var(--fd-ink); }
+.fd-copy.done { color: var(--fd-good); border-color: var(--fd-good); }
+
+.fd-focus { margin: 0; height: 1.6em; line-height: 1.6em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.88rem; color: var(--fd-muted); }
+.fd-focus.active { color: var(--fd-ink); }
+
+/* The status key: each status as the ring segment it draws. */
+.fd-statuses { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.84rem; color: var(--fd-muted); }
+.fd-statuses li::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2.5px solid var(--tone, var(--fd-muted)); vertical-align: -1px; }
+.fd-statuses b { color: var(--fd-ink); font-weight: 600; margin-right: 3px; }
+.fd-newkey { margin: -6px 0 0; min-height: 22px; line-height: 22px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.84rem; color: var(--fd-muted); }
+.fd-halo-key { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; border: 2px solid var(--fd-accent); background: color-mix(in srgb, var(--fd-accent) 22%, transparent); vertical-align: -1px; }
+.fd-newkey .fd-gain { margin-right: 6px; }
+
+.fd-data summary { cursor: pointer; font-size: 0.88rem; color: var(--fd-muted); }
+.fd-data table { margin-top: 8px; }
+.fd-data table[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .flowdots * { transition: none !important; } }
+@media print {
+  .flowdots { break-inside: avoid; }
+  .fd-plot > canvas, .fd-tip, .fd-focus, .fd-filter, .fd-copy { display: none !important; }
+  .fd-plot > svg { min-width: 0; }
+}

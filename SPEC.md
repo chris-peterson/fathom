@@ -373,8 +373,8 @@ The system shall keep saved views apart from the record's rows, in the record's
 #### `VIEW-10`
 When a view is saved, the system shall log the render with every input it came
 from: the record version, the brief and a digest of the brief as resolved with
-its framing rules, the style and a digest of its files, the format, and the
-visibility.
+its framing rules, the style and a digest of its files, any chart templates
+and a digest of their files, the format, and the visibility.
 
 #### `VIEW-11`
 If a view is saved before its check passes, then the system shall refuse to
@@ -392,7 +392,8 @@ saved render it was, so the published text is what drift is measured against
 #### `VIEW-14`
 When asked for a record's views, the system shall report each view's latest
 render and why it is stale: each cited fact that has changed since its version,
-and whether its brief or style has changed since it was saved.
+and whether its brief, style, or chart templates have changed since it was
+saved.
 
 #### `VIEW-15`
 The system shall save a view all or nothing: it shall settle every input the
@@ -426,8 +427,8 @@ path from the version and picks an earlier render at the same version.
 
 #### `VIEW-20`
 When asked for a view's skeleton, the system shall print HTML stamped with the
-version, the brief, the visibility (the brief's unless one is given), and the
-named style with its files inlined, opening with the lede cited, then a block
+version, the brief, the visibility (the brief's unless one is given), the
+named style, and any chart templates named, with their files inlined, opening with the lede cited, then a block
 that embeds the view's PDF with a button that downloads it (`FORMAT-14`), and
 closing with the footer `VIEW-17` describes, so every view starts from stamps
 the check accepts.
@@ -441,6 +442,18 @@ When a view that embeds its PDF is saved, the system shall point the embed at
 the PDF named for the saved file (`v<N>.pdf` beside `v<N>.html`, `v<N>-2.pdf`
 beside `v<N>-2.html`) and report that path, so each saved render pairs with its
 own PDF.
+
+#### `VIEW-23`
+The system shall draw a chart from a chart template only from tables of cited
+rows in the view itself, so `fathom check` reads every number the chart draws,
+and a reader without its script, or on paper, still has the numbers.
+
+#### `VIEW-24`
+When a view shows how things move through stages of a path, the system shall
+offer a chart that, on one layout kept fixed across the states of the work,
+shows the volume on each link, the split by status at each node, and what
+changed since the previous state, in preference to a sankey diagram, which
+shows only the volume of one state.
 
 ### `COMM`
 Communication style: how a view reads

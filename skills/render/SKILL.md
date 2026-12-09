@@ -1,6 +1,6 @@
 ---
 name: render
-description: This skill should be used when the user wants a document made from a fathom record, for one reader, such as "/fathom:render", "write this up for managers", "render the analysis", "make the RCA page", "an explainer for the product team", "a postmortem draft", "render all the views", or "re-render as of the latest version". Renders a view from the record as of a version, an audience brief, a format, and a style; cites every fact, stamps the version and audience, and runs fathom check before the view is published.
+description: This skill should be used when the user wants a document made from a fathom record, for one reader, such as "/fathom:render", "write this up for managers", "render the analysis", "make the RCA page", "an explainer for the product team", "a postmortem draft", "render all the views", "re-render as of the latest version", or a view that needs a sankey, flow, or before-and-after diagram of how things move through stages. Renders a view from the record as of a version, an audience brief, a format, and a style; cites every fact, stamps the version and audience, and runs fathom check before the view is published.
 argument-hint: "<brief> [as of v<N>] [<format>] [<style>] [<record name or dir>]"
 ---
 
@@ -35,6 +35,20 @@ in another style.
 | Style | Asked for as | Fits |
 | --- | --- | --- |
 | `how-to` | "how-to", "step by step", "like a wikiHow article", "a runbook" | A procedure the reader follows, which the `how-to` brief writes. Its level pill says who it's for: "Beginner" under `eli` framing. Step, part, and method numbers are CSS counters, so they need no `data-literal` |
+
+Chart templates live in `${CLAUDE_PLUGIN_ROOT}/skills/render/charts/`: a
+stylesheet and script each, with a guide (`<name>.md`) giving when to use it and
+the markup it reads. Each draws from tables of cited rows in the view, so
+`fathom check` reads every number the chart draws. Read the guide before
+writing the chart, and pass `--chart <name>` to `fathom scaffold` (step 5).
+
+| Chart | Reach for it when | Instead of |
+| --- | --- | --- |
+| `flow-dots` | Things move through two or more stages of a path (release → source → image → team, client → gateway → service) and the reader needs to see which of it is in trouble, or how it changes across the steps of the work | A sankey, alluvial, or network diagram; two sankeys side by side for before and after |
+
+Prefer `flow-dots` whenever a sankey comes to mind: it carries the same volume,
+plus status at every node and the change between states on one fixed layout,
+which a sankey can't show.
 
 When several views are wanted, render every one from the same version unless
 the user asks otherwise, so they agree by construction.
@@ -93,11 +107,12 @@ HTML is the form `fathom check` reads; PDF and published pages print from it.
 Start from the skeleton the CLI prints, in the scratchpad:
 
 ```bash
-fathom scaffold <brief> --record <dir> [--as-of <N>] [--visibility <level>] [--style <style>] > <view.html>
+fathom scaffold <brief> --record <dir> [--as-of <N>] [--visibility <level>] [--style <style>] [--chart <chart>] > <view.html>
 ```
 
 It stamps `<head>` with the version, the audience, the visibility (the brief's
-unless given), and the named style, inlining the style's stylesheet and script.
+unless given), the named style, and any chart templates, inlining each one's
+stylesheet and script.
 It opens the body with the lede cited as `data-fact="lede"`, puts the view's
 PDF block (`data-fathom-pdf`) after `<main>`, and closes with the "Rendered
 from `<record title>` v`<N>` for `<audience>`" footer, marked `data-literal`.
@@ -112,8 +127,8 @@ version, or the lede is stale; revise the lede first (step 2).
   into the markup that comment gives.
 - **Cite every fact.** Wrap each rendered fact in an element carrying
   `data-fact="<key>"` (several keys space-separated when a sentence rests on
-  more than one). A table row cites on the `<tr>`; a chart cites on its
-  container. Cite facts stated in words too ("the fix shipped"), not only
+  more than one). A table row cites on the `<tr>`, and so does each row a
+  chart template draws from; a hand-drawn chart cites on its container. Cite facts stated in words too ("the fix shipped"), not only
   numbers.
 - **Mark non-facts sparingly.** A number that isn't a fact (a step number typed
   as text, a section count in a heading) goes in an element with
