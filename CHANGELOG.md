@@ -6,6 +6,10 @@
 
 - **Every rendered page carries its own PDF.** `fathom scaffold` adds a block that embeds the view's PDF with a Download PDF button, `fathom save` points it at `v<N>.pdf` beside the saved view and prints that path, and `/fathom:render` prints the PDF there before a page on disk or an artifact goes out. Opened from disk, the browser's viewer shows the PDF; as a claude.ai artifact, whose frame blocks embedded PDFs and download links, the page draws it with pdf.js and saves it through the artifact's `downloads` capability. The block hides itself when the page is printed. The `/tack:end` recap is published this way instead of offering a PDF separately.
 
+### Fixed
+
+- **A one-pager's figures read with their labels.** Each number's label now sits right under it, at the same height as its neighbors', so a strip of figures no longer shows bare numbers. `/fathom:render` lays out pages meant to print by the same design rules and review as `/fathom:pdf`.
+
 ## 0.3.0
 
 ### Breaking
