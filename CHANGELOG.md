@@ -5,6 +5,7 @@
 ### Added
 
 - **A flowing-dots chart, in place of a sankey.** `fathom scaffold --chart flow-dots` inlines a chart that draws things moving through the stages of a path as dots travelling between nodes, with a ring at each node splitting what passes through it by status, and a tab for each state of the work. Switching tabs keeps one layout: new nodes wear a halo, `›n` counts what moved to a better status, a bar shows this step over the one before, and the moves between them are listed. It draws only from the view's tables of cited rows, so `fathom check` covers every number on it, and readers without the script or on paper still get the tables. `/fathom:render` recommends it wherever a sankey would go, and `fathom views` reports a view stale when the chart template changes.
+- **A box-and-whiskers chart for how long things took.** `fathom scaffold --chart box-whiskers` inlines a chart that draws each item on one shared clock: a box for the work that produced it, whiskers from its first activity to its end event, a cross at each failure, ticks for related events such as commits, the elapsed time at the end of each row, and a failure count beside it. It reads two tables of cited rows (the items, and optionally their events), so `fathom check` covers every time it draws, and the tables stay as the chart on paper. `/fathom:render` reaches for it in place of a Gantt chart or a table of durations.
 
 ## 0.4.0
 

@@ -455,6 +455,14 @@ shows the volume on each link, the split by status at each node, and what
 changed since the previous state, in preference to a sankey diagram, which
 shows only the volume of one state.
 
+#### `VIEW-25`
+When a view shows how long each of several items took to get done, the system
+shall offer a chart that draws every item on one shared clock, with the work
+that produced it as a box, the time from its first activity to its end event as
+whiskers, each failure marked where it happened, and the elapsed time per item,
+in preference to a Gantt chart or a table of durations, which show the length
+but not where the time went.
+
 ### `COMM`
 Communication style: how a view reads
 

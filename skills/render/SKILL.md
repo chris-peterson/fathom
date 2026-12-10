@@ -1,6 +1,6 @@
 ---
 name: render
-description: This skill should be used when the user wants a document made from a fathom record, for one reader, such as "/fathom:render", "write this up for managers", "render the analysis", "make the RCA page", "an explainer for the product team", "a postmortem draft", "render all the views", "re-render as of the latest version", or a view that needs a sankey, flow, or before-and-after diagram of how things move through stages. Renders a view from the record as of a version, an audience brief, a format, and a style; cites every fact, stamps the version and audience, and runs fathom check before the view is published.
+description: This skill should be used when the user wants a document made from a fathom record, for one reader, such as "/fathom:render", "write this up for managers", "render the analysis", "make the RCA page", "an explainer for the product team", "a postmortem draft", "render all the views", "re-render as of the latest version", a view that needs a sankey, flow, or before-and-after diagram of how things move through stages, or one that shows how long each of several things took and where the time went. Renders a view from the record as of a version, an audience brief, a format, and a style; cites every fact, stamps the version and audience, and runs fathom check before the view is published.
 argument-hint: "<brief> [as of v<N>] [<format>] [<style>] [<record name or dir>]"
 ---
 
@@ -45,6 +45,7 @@ writing the chart, and pass `--chart <name>` to `fathom scaffold` (step 5).
 | Chart | Reach for it when | Instead of |
 | --- | --- | --- |
 | `flow-dots` | Things move through two or more stages of a path (release → source → image → team, client → gateway → service) and the reader needs to see which of it is in trouble, or how it changes across the steps of the work | A sankey, alluvial, or network diagram; two sankeys side by side for before and after |
+| `box-whiskers` | Several items each took a while to get done (builds to release, tickets to close, services to recover) and the reader needs to see how long each took, how much of it was the work and how much the waiting and retries, and where it failed | A Gantt chart, or a table of durations |
 
 Prefer `flow-dots` whenever a sankey comes to mind: it carries the same volume,
 plus status at every node and the change between states on one fixed layout,

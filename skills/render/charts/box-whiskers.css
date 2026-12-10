@@ -1,0 +1,116 @@
+/* The `box-whiskers` chart: how long each item took from its first activity to done, one row per
+   item on a shared clock. box-whiskers.md says when to use it; box-whiskers.js draws it.
+
+   Inline this file in the view's <style> and box-whiskers.js in a <script> at the end of <body>,
+   which `fathom scaffold --chart box-whiskers` does. It takes the page's font and sets its own
+   colors, so it sits in any style. The script reads its data from the tables below, so every time
+   it draws is one `fathom check` read; without the script, or on paper, the tables are the chart.
+
+   Markup it reads:
+     <figure class="boxwhiskers" id="…" [data-bw-tz="local"] [data-bw-order="table"]>
+       <figcaption><h3>…</h3><p>How to read it</p></figcaption>
+       <ul class="bw-kinds">                                 optional: names the event kinds
+         <li data-kind="failure"><b>Failed</b> an attempt that failed</li>
+         <li data-kind="tick"><b>Commit</b> a change to the source</li>
+       </ul>
+       <table>                                                one row per item, each cited
+         <thead><tr><th data-bw="item">Image</th>
+           <th data-bw="start">First activity</th>            optional; else the earliest event
+           <th data-bw="work-start">Build started</th><th data-bw="work-end">Build done</th>
+           <th data-bw="end">In production</th>               optional
+           <th data-bw="count">Failed</th>                    optional; else failures counted
+           <th data-bw="note">Note</th></tr></thead>           optional
+         <tbody><tr data-fact="key"><td>…</td><td><time datetime="2026-12-09T16:26Z">16:26</time></td>…</tr></tbody>
+       </table>
+       <table>                                                optional: marks on the rows
+         <thead><tr><th data-bw="item">Image</th><th data-bw="at">When</th>
+           <th data-bw="kind">Kind</th><th data-bw="label">What</th></tr></thead>
+         <tbody><tr data-fact="key"><td>…</td><td><time datetime="…">…</time></td><td>failure</td><td>…</td></tr></tbody>
+       </table>
+     </figure> */
+
+.boxwhiskers {
+  color-scheme: light;
+  --bw-surface: #fcfcfb; --bw-ink: #1d1f22; --bw-muted: #5d6067; --bw-rule: #dcdcd6; --bw-grid: #e6e5df;
+  --bw-box: #6250d6; --bw-end: #0ca30c; --bw-failure: #d03b3b; --bw-tick: #1a98b8; --bw-whisker: #8c8f95;
+  --bw-focus: #2a78d6;
+  --bw-name-w: 15em; --bw-count-w: 3.5em; --bw-gap: 1em;
+  margin: 1.5rem 0; padding: 20px; display: grid; gap: 14px; min-width: 0;
+  background: var(--bw-surface); color: var(--bw-ink); border: 1px solid var(--bw-rule); border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .boxwhiskers {
+    color-scheme: dark;
+    --bw-surface: #1a1a19; --bw-ink: #f0efec; --bw-muted: #b4b3aa; --bw-rule: #34342f; --bw-grid: #2c2c29;
+    --bw-box: #9085e9; --bw-end: #2bbf4a; --bw-failure: #ef6b6b; --bw-tick: #4cc3de; --bw-whisker: #7d8088;
+    --bw-focus: #3987e5;
+  }
+}
+:root[data-theme="dark"] .boxwhiskers {
+  color-scheme: dark;
+  --bw-surface: #1a1a19; --bw-ink: #f0efec; --bw-muted: #b4b3aa; --bw-rule: #34342f; --bw-grid: #2c2c29;
+  --bw-box: #9085e9; --bw-end: #2bbf4a; --bw-failure: #ef6b6b; --bw-tick: #4cc3de; --bw-whisker: #7d8088;
+  --bw-focus: #3987e5;
+}
+.boxwhiskers > figcaption { display: grid; gap: 6px; }
+.boxwhiskers > figcaption > * { margin: 0; }
+.boxwhiskers > figcaption p { color: var(--bw-muted); max-width: 72ch; }
+
+/* The key: every mark named in words, beside its shape. */
+.bw-key { display: flex; flex-wrap: wrap; gap: 0.3em 1.6em; margin: 0; padding: 0; list-style: none; color: var(--bw-muted); font-size: 0.84rem; }
+.bw-key li { display: flex; align-items: center; gap: 0.45em; margin: 0; }
+.bw-k { position: relative; display: inline-block; flex: none; }
+.bw-k--whisker { width: 1.4em; height: 0.7em; border-left: 2px solid var(--bw-whisker); }
+.bw-k--whisker::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--bw-whisker); }
+.bw-k--box { width: 1.1em; height: 0.7em; border: 1.5px solid var(--bw-box); border-radius: 2px; background: color-mix(in srgb, var(--bw-box) 35%, transparent); }
+.bw-k--end { width: 0.55em; height: 0.55em; margin: 0 0.1em; background: var(--bw-end); transform: rotate(45deg); }
+.bw-k--failure::before { content: "\2715"; color: var(--bw-failure); font-weight: 700; }
+.bw-k--tick { width: 2px; height: 0.8em; background: var(--bw-tick); }
+.bw-k--event { width: 0.7em; height: 0.7em; border: 1.5px solid var(--bw-muted); border-radius: 50%; }
+
+/* The chart: a name column, the shared clock, and the count column. */
+.bw-scroll { overflow-x: auto; container-type: inline-size; }
+.bw-chart { position: relative; min-width: 640px; padding-top: 1.7em; font-size: 0.9rem; }
+.bw-chart--nocount { --bw-count-w: 0px; }
+.bw-axis { position: absolute; top: 0; bottom: 0; left: calc(var(--bw-name-w) + var(--bw-gap)); right: calc(var(--bw-count-w) + var(--bw-gap)); pointer-events: none; }
+.bw-tick { position: absolute; top: 1.3em; bottom: 0; border-left: 1px dashed var(--bw-grid); }
+.bw-tick > span { position: absolute; top: -1.35em; transform: translateX(-50%); color: var(--bw-muted); font-size: 0.8em; white-space: nowrap; }
+.bw-zone { position: absolute; top: 0.2em; right: 100%; margin-right: calc(var(--bw-gap) + 1.6em); color: var(--bw-muted); font-size: 0.75em; white-space: nowrap; }
+/* Every other gridline's label drops out where they run close: sized off the chart itself. */
+@container (max-width: 900px) { .bw-tick--odd > span { display: none; } }
+.bw-count-head { position: absolute; top: 0.2em; right: 0; width: var(--bw-count-w); text-align: right; color: var(--bw-muted); font-size: 0.75em; }
+
+.bw-row { display: grid; grid-template-columns: var(--bw-name-w) minmax(0, 1fr) var(--bw-count-w); column-gap: var(--bw-gap); align-items: center; min-height: 2.3em; }
+.bw-chart--nocount .bw-row { grid-template-columns: var(--bw-name-w) minmax(0, 1fr); }
+.bw-row + .bw-row { border-top: 1px solid color-mix(in srgb, var(--bw-rule) 60%, transparent); }
+.bw-name { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: right; }
+.bw-name-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bw-name-note { margin: 0.15em 0 0.2em; padding: 0 0.45em; border: 1px dashed var(--bw-box); border-radius: 3px; color: var(--bw-muted); font-size: 0.8em; }
+
+.bw-track { position: relative; height: 2.3em; }
+.bw-track > * { position: absolute; }
+.bw-whisker { top: 50%; border-top: 2px solid var(--bw-whisker); }
+.bw-cap { top: 28%; height: 44%; width: 0.6em; transform: translateX(-1px); border-left: 2px solid var(--bw-whisker); }
+.bw-box { top: 22%; height: 56%; box-sizing: border-box; border: 1.5px solid var(--bw-box); border-radius: 2px; background: color-mix(in srgb, var(--bw-box) 35%, var(--bw-surface)); }
+.bw-end { top: 50%; width: 0.62em; height: 0.62em; background: var(--bw-end); transform: translate(-50%, -50%) rotate(45deg); }
+.bw-mark { top: 50%; display: grid; place-items: center; width: 1.05em; height: 1.05em; transform: translate(-50%, -50%); border-radius: 50%; text-decoration: none; }
+.bw-mark--failure { background: var(--bw-surface); color: var(--bw-failure); font-size: 0.85em; }
+.bw-mark--event { width: 0.7em; height: 0.7em; border: 1.5px solid var(--bw-muted); background: var(--bw-surface); }
+.bw-tick-mark { top: 0.15em; width: 2px; height: 0.55em; background: var(--bw-tick); transform: translateX(-1px); }
+.bw-elapsed { top: 50%; transform: translate(0.9em, -50%); font-size: 0.85em; font-weight: 600; white-space: nowrap; }
+.bw-count { text-align: right; font-weight: 600; }
+.bw-count:not(.bw-count--none)::before { content: "\2715"; margin-right: 0.35em; color: var(--bw-failure); font-weight: 700; }
+.bw-count--none { color: var(--bw-muted); font-weight: 400; }
+
+.bw-track a:hover, .bw-track a:focus-visible { outline: 2px solid var(--bw-focus); outline-offset: 1px; z-index: 2; }
+
+.bw-data summary { cursor: pointer; font-size: 0.88rem; color: var(--bw-muted); }
+.bw-data table { margin-top: 8px; }
+.bw-data .bw-kinds { margin: 8px 0 0; color: var(--bw-muted); font-size: 0.88rem; }
+
+@media (prefers-reduced-motion: reduce) { .boxwhiskers * { transition: none !important; } }
+@media print {
+  .boxwhiskers { break-inside: avoid; }
+  .bw-scroll { overflow: visible; }
+}

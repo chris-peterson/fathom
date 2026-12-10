@@ -18,7 +18,7 @@ skills/              fathom:record, fathom:render, fathom:pdf, fathom:compact, f
 hooks/               compaction (carry a record's reasoning through it, then compact), and the tack subscriber
 guides/              long-form methods the skills name by path (verification, visibility)
 skills/render/styles/ named view styles, one stylesheet each (how-to)
-skills/render/charts/ chart templates a view inlines, each a stylesheet, script, and guide (flow-dots)
+skills/render/charts/ chart templates a view inlines, each a stylesheet, script, and guide (flow-dots, box-whiskers)
 kinds/base/framing/  writing styles (eli, ste): a brief's framing and a /fathom:wtf mode
 kinds/               the kinds fathom ships: base, session (one record per tack), and incident and release as examples
 ```
