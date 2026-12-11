@@ -43,7 +43,8 @@
       }
       return m;
     };
-    let columns = null, weightUnit = "", weightOne = "";
+    let columns = null, weightUnit = "", weightOne = "", seriesTitle = "";
+    const seriesColor = {};
     const stages = [...fig.querySelectorAll(":scope > .fd-stage")].map((sec, i) => {
       const table = sec.querySelector("table");
       const heads = [...table.tHead.rows[0].cells];
@@ -52,6 +53,7 @@
         columns = heads.map((th, j) => ({ j, role: roles[j], title: text(th), fixed: th.dataset.fdOrder === "fixed" })).filter(c => c.role === "node");
         const w = heads[roles.indexOf("weight")];
         weightUnit = text(w).toLowerCase(); weightOne = w.dataset.fdOne || weightUnit.replace(/s$/, "");
+        if (roles.includes("series")) seriesTitle = text(heads[roles.indexOf("series")]);
       }
       const at = role => roles.indexOf(role);
       const rows = [...table.tBodies].flatMap(tb => [...tb.rows]).map(tr => {
@@ -60,8 +62,11 @@
         const sc = at("status"), status = sc < 0 ? statuses[0] : findStatus(cells[sc]);
         if (!status) console.warn("flow-dots: no status in the legend matches", text(cells[sc]));
         const series = at("series") >= 0 ? text(cells[at("series")]) : "";
+        // A series cell may carry the host's own color for it (a team or app-group palette).
+        if (series && cells[at("series")].dataset.fdColor && !seriesColor[series]) seriesColor[series] = cells[at("series")].dataset.fdColor;
         const path = columns.map(c => text(cells[c.j]));
-        return { series, path, n: num(text(cells[at("weight")])), status: status || statuses[statuses.length - 1],
+        // A still row is drawn and counted but sends no dots: nothing is moving through it now.
+        return { series, path, n: num(text(cells[at("weight")])), status: status || statuses[statuses.length - 1], still: tr.hasAttribute("data-fd-still"),
                  id: tr.dataset.id || [series, path[path.length - 1]].join("|") };
       });
       return { i, sec, table, rows, name: text(sec.querySelector(".fd-name")) || `Stage ${i + 1}`,
@@ -73,7 +78,7 @@
       const k = columns.indexOf(c);
       c.slots = [...new Set(stages.flatMap(s => s.rows.map(r => r.path[k])))];
     }
-    return { statuses, stages, series, columns, weightUnit, weightOne, notes: notesIn(fig) };
+    return { statuses, stages, series, seriesColor, seriesTitle, columns, weightUnit, weightOne, notes: notesIn(fig) };
   }
 
   function mount(fig) {
@@ -140,16 +145,20 @@
       D.series.forEach((name, i) => {
         const label = make("label", "", filters);
         const box = make("input", "", label); Object.assign(box, { type: "checkbox", checked: true, value: name });
-        const sw = make("i", "", label); sw.style.setProperty("--c", `var(--fd-s${i + 1})`);
+        const sw = make("i", "", label); sw.style.setProperty("--c", D.seriesColor[name] || `var(--fd-s${Math.min(i, 4) + 1})`);
         label.append(name);
         box.addEventListener("change", () => { box.checked ? state.on.add(name) : state.on.delete(name); state.pinned = false; state.focus = null; draw(); });
       });
     } else filters.hidden = true;
 
+    // Canvas needs a resolved color. Reading a custom property returns its declared text, which on a
+    // page themed with light-dark() or color-mix() is not a color a canvas can paint; a computed
+    // `color` always resolves, in the current scheme.
+    const probe = make("i", "", fig); probe.hidden = true; probe.setAttribute("aria-hidden", "true");
+    const resolve = value => { probe.style.color = ""; probe.style.color = value; return getComputedStyle(probe).color || "#888"; };
     const resolveColors = () => {
-      const cs = getComputedStyle(fig);
-      D.series.forEach((s, i) => colors.series[s] = cs.getPropertyValue(`--fd-s${Math.min(i, 4) + 1}`).trim() || "#888");
-      for (const s of D.statuses) colors.status[s.key] = cs.getPropertyValue(`--fd-${s.tone}`).trim() || "#888";
+      D.series.forEach((s, i) => colors.series[s] = resolve(D.seriesColor[s] || `var(--fd-s${Math.min(i, 4) + 1})`));
+      for (const s of D.statuses) colors.status[s.key] = resolve(`var(--fd-${s.tone})`);
     };
     const visible = stage => stage.rows.filter(r => state.on.has(r.series));
 
@@ -233,7 +242,7 @@
         const nodes = r.path.map((k, c) => cols[c].get(k));
         const segs = nodes.slice(1).map((b, c) => {
           const a = nodes[c], k = `${c}|${a.key}|${b.key}|${r.series}`;
-          const e = edges.get(k) || { a, b, series: r.series, n: 0 }; e.n += r.n; edges.set(k, e); return e;
+          const e = edges.get(k) || { a, b, series: r.series, n: 0, moving: false }; e.n += r.n; e.moving ||= !r.still; edges.set(k, e); return e;
         });
         return { row: r, nodes, segs };
       });
@@ -304,7 +313,7 @@
       const widest = Math.max(1, ...layout.edges.map(e => e.n));
       for (const e of layout.edges) {
         e.c = curve(e.a, e.b);
-        e.el = el("path", { class: "fd-edge", d: `M${e.c[0]},${e.c[1]} C${e.c[2]},${e.c[3]} ${e.c[4]},${e.c[5]} ${e.c[6]},${e.c[7]}`,
+        e.el = el("path", { class: e.moving ? "fd-edge" : "fd-edge still", d: `M${e.c[0]},${e.c[1]} C${e.c[2]},${e.c[3]} ${e.c[4]},${e.c[5]} ${e.c[6]},${e.c[7]}`,
           stroke: colors.series[e.series], "stroke-width": 1 + 9 * Math.sqrt(e.n / widest) }, eg);
       }
       // A node the previous stage didn't have is new: a filled halo marks it, so what a step adds stands out.
@@ -422,7 +431,7 @@
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (onScreen && layout && !document.hidden) {
         if (!reduceMotion.matches) {
-          const pool = state.focus ? layout.paths.filter(p => touches(p, state.focus)) : layout.paths;
+          const pool = (state.focus ? layout.paths.filter(p => touches(p, state.focus)) : layout.paths).filter(p => !p.row.still);
           const sum = pool.reduce((s, p) => s + p.row.n, 0);
           carry += dt * Math.min(140, 18 + pool.length * 4);
           while (carry >= 1 && dots.length < MAX_DOTS && sum) {
@@ -432,8 +441,8 @@
             dots.push({ p, t: 0, speed: 0.42 + Math.random() * 0.14, j: (Math.random() - 0.5) * 3 });
           }
           if (!sum) carry = 0;
-          for (const d of dots) d.t += dt * d.speed;
-          for (let k = dots.length - 1; k >= 0; k--) if (dots[k].t >= K - 1) dots.splice(k, 1);
+          for (const d of dots) if (d !== heldDot) d.t += dt * d.speed;
+          for (let k = dots.length - 1; k >= 0; k--) if (dots[k].t >= K - 1 && dots[k] !== heldDot) dots.splice(k, 1);
         } else dots.length = 0;
         ctx.clearRect(0, 0, W, layout.H);
         ctx.globalAlpha = 0.85;
@@ -441,11 +450,58 @@
           if (state.focus && !touches(d.p, state.focus)) continue;
           const s = Math.floor(d.t), [x, y] = bez(d.p.segs[s].c, d.t - s);
           ctx.fillStyle = dotsBy === "status" ? colors.status[d.p.row.status.key] : colors.series[d.p.row.series];
-          ctx.beginPath(); ctx.arc(x, y + d.j, 2.4, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x, y + d.j, d === heldDot ? 4 : 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+        if (heldDot && dots.includes(heldDot)) {
+          const [x, y] = dotAt(heldDot);
+          ctx.globalAlpha = 1; ctx.lineWidth = 2; ctx.strokeStyle = resolve("var(--fd-ink)");
+          ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.stroke();
         }
       }
       requestAnimationFrame(frame);
     }
+
+    // A dot under the pointer holds still and names the row it belongs to. The catch radius is wide
+    // enough to take a moving dot, and stays wider while one is held so it doesn't slip away.
+    let heldDot = null;
+    const HIT = 12;
+    const dotAt = d => { const s = Math.min(Math.floor(d.t), d.p.segs.length - 1), [x, y] = bez(d.p.segs[s].c, Math.min(1, d.t - s)); return [x, y + d.j]; };
+    function showDotTip(d) {
+      const row = d.p.row;
+      tip.replaceChildren();
+      const head = row.path[row.path.length - 1];
+      make("b", "", tip).textContent = head;
+      const list = make("ul", "", tip);
+      const add = (k, v, tone) => { const li = make("li", "", list); make("span", "fd-muted", li).textContent = k; const x = make("span", "", li); x.textContent = v; if (tone) x.dataset.tone = tone; };
+      if (row.series && D.series.length > 1 && row.series !== head) add(D.seriesTitle || "Series", row.series);
+      D.columns.slice(0, -1).forEach((c, k) => add(c.title, row.path[k]));
+      add("Status", row.status.label, row.status.tone);
+      make("div", "fd-muted", tip).textContent = unit(row.n);
+      tip.hidden = false;
+      const [x, y] = dotAt(d);
+      let left = x * scale + 14, top = y * scale - 10;
+      if (left + tip.offsetWidth > plot.clientWidth + plot.scrollLeft) left = x * scale - tip.offsetWidth - 14;
+      tip.style.left = `${Math.max(4, left)}px`; tip.style.top = `${Math.max(4, Math.min(top, svg.getBoundingClientRect().height - tip.offsetHeight - 4))}px`;
+    }
+    plot.addEventListener("pointermove", e => {
+      if (!layout || state.pinned || e.target.closest(".fd-node, .fd-tip")) return;
+      const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
+      const within = (d, px) => { const [dx, dy] = dotAt(d); return (dx - x) ** 2 + (dy - y) ** 2 <= (px / scale) ** 2; };
+      let best = heldDot && dots.includes(heldDot) && within(heldDot, HIT * 1.6) ? heldDot : null;
+      if (!best) {
+        let bd = (HIT / scale) ** 2;
+        for (const d of dots) {
+          if (state.focus && !touches(d.p, state.focus)) continue;
+          const [dx, dy] = dotAt(d), q = (dx - x) ** 2 + (dy - y) ** 2;
+          if (q < bd) { bd = q; best = d; }
+        }
+      }
+      if (best === heldDot) return;
+      heldDot = best;
+      plot.classList.toggle("fd-on-dot", !!best);
+      if (best) showDotTip(best); else showTip(state.focus);
+    });
+    plot.addEventListener("pointerleave", () => { if (heldDot) { heldDot = null; plot.classList.remove("fd-on-dot"); showTip(state.focus); } });
 
     fig.addEventListener("keydown", e => { if (e.key === "Escape" && state.focus) { state.pinned = false; setFocus(null); } });
     new ResizeObserver(sizeCanvas).observe(svg);

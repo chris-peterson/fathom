@@ -91,6 +91,8 @@ numbers; a row's text (a version, a count) must be digits that fact holds.
 | `data-fd="weight"` | The count the row carries. Its header names the unit; `data-fd-one` gives the singular |
 | `data-id` | What a row *is* across stages, when its path changes (a service that moves from one image to another). Moves, `›n`, and "gone" match rows by it; the default is series plus the last column |
 | A row of weight `0` | A node still present but unused, drawn as a dashed "idle" ring (a source kept for one-off use) |
+| `data-fd-still` on a row | Drawn and counted, but sends no dots, and its links fade: nothing is moving through it now (a deployment on a build older than the window the view cares about). Weight still counts toward every ring, bar, and total |
+| `data-fd-color` on a series cell | The host's own color for that series (a team or product palette), any CSS color, `var()` and `light-dark()` included. The first cell that names one wins. Without it, series take the reference order, which runs out after five |
 | `.fd-notes` | Hover notes per node; a stage's own notes override the figure's |
 
 ## What the reader gets
@@ -112,6 +114,12 @@ Built by the script, no markup needed:
   links, a card gives its notes and status split (with a copy button), and the
   line under the chart says it in words. Click pins it; Escape lets go.
 - **Series filters** as chips, struck through when off, never mistaken for tabs.
+- **Dots that answer.** Point at a moving dot and it stops, wears a ring, and
+  names its row: series, each node on its path, status, and weight. The catch
+  radius is wide enough to take a moving dot, and widens while one is held.
+- **Colors from any theme.** Every color is resolved the way the browser paints
+  it, so a host page that themes with `light-dark()` or `color-mix()` gets the
+  same dots as its links.
 - **The tables** in a "The numbers behind this chart" disclosure, the current
   step's only.
 - Dark mode, reduced motion (no dots; links and rings stay), and print (no dots,
@@ -137,10 +145,16 @@ time:
 6. **Drop controls that don't carry weight.** A slider and a set of options
    that changed only how tidy the chart looked were cut. Stages and series
    filters earn their place; most other knobs don't.
-7. **Two to five series, ideally three.** The series colors are the reference
+7. **Two to five series, ideally three, unless the reader already knows the colors.** The series colors are the reference
    categorical order, which stays distinguishable for color-blind readers for
    three series; at four or more, the chips and the hover are what tell them
-   apart. More than five: fold into "Other" or chart by status.
+   apart. More than five: fold into "Other" or chart by status, unless each
+   series already wears a color its readers know (a team's color across their
+   tools); then give each cell its `data-fd-color` and let the chips name them.
+9. **Motion means something is moving now.** Dots on every row read as "all of
+   this is live". When some rows are settled (a release adopted months ago),
+   mark them `data-fd-still`: they keep their weight in the counts and rings,
+   and the dots show only what is in motion.
 8. **Counts are arithmetic over the table.** The node totals, bar, and moves sum
    the cited rows on the reader's screen, like a bar's length. A total stated in
    the view's prose is still a fact: record it as a `measure` first.

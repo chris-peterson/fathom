@@ -455,6 +455,12 @@ shows the volume on each link, the split by status at each node, and what
 changed since the previous state, in preference to a sankey diagram, which
 shows only the volume of one state.
 
+#### `VIEW-26`
+When a reader points at a moving dot in a chart of things moving through
+stages, the system shall hold that dot still and name the row it stands for,
+and shall send no dots along a row the view marks as still, while still counting
+its weight, so motion shows only what is moving now.
+
 #### `VIEW-25`
 When a view shows how long each of several items took to get done, the system
 shall offer a chart that draws every item on one shared clock, with the work

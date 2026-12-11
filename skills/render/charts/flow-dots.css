@@ -122,6 +122,8 @@
 .fd-plot svg .fd-count { fill: var(--fd-muted); font-size: 11px; }
 .fd-plot svg .fd-col { fill: var(--fd-muted); font-size: 11.5px; font-weight: 600; }
 .fd-plot svg .fd-edge { fill: none; stroke-opacity: var(--fd-edge-opacity); transition: stroke-opacity .15s; }
+.fd-plot svg .fd-edge.still { stroke-opacity: calc(var(--fd-edge-opacity) * .4); }
+.fd-plot.fd-on-dot { cursor: pointer; }
 .fd-plot svg.focused .fd-edge { stroke-opacity: .04; }
 .fd-plot svg.focused .fd-edge.on { stroke-opacity: .45; }
 .fd-plot svg .fd-node { cursor: pointer; }

@@ -4,9 +4,16 @@
 
 ### Added
 
+- **A flowing dot says what it is.** In a `flow-dots` chart, pointing at a moving dot stops it, rings it, and names its row: series, the nodes on its path, status, and weight. The catch radius is wide enough to take a moving dot.
+- **Rows that count but don't move.** Mark a `flow-dots` row `data-fd-still` and it keeps its weight in every ring, bar, and total, but sends no dots and its links fade, so the motion on the chart is only what is moving now.
+- **Series in the host's own colors.** A `flow-dots` series cell can carry `data-fd-color` (any CSS color, `light-dark()` included), so a team palette its readers already know carries into the chart, past the five reference colors.
 - **A flowing-dots chart, in place of a sankey.** `fathom scaffold --chart flow-dots` inlines a chart that draws things moving through the stages of a path as dots travelling between nodes, with a ring at each node splitting what passes through it by status, and a tab for each state of the work. Switching tabs keeps one layout: new nodes wear a halo, `›n` counts what moved to a better status, a bar shows this step over the one before, and the moves between them are listed. It draws only from the view's tables of cited rows, so `fathom check` covers every number on it, and readers without the script or on paper still get the tables. `/fathom:render` recommends it wherever a sankey would go, and `fathom views` reports a view stale when the chart template changes.
 - **A box-and-whiskers chart for how long things took.** `fathom scaffold --chart box-whiskers` inlines a chart that draws each item on one shared clock: a box for the work that produced it, whiskers from its first activity to its end event, a cross at each failure, ticks for related events such as commits, the elapsed time at the end of each row, and a failure count beside it. It reads two tables of cited rows (the items, and optionally their events), so `fathom check` covers every time it draws, and the tables stay as the chart on paper. `/fathom:render` reaches for it in place of a Gantt chart or a table of durations.
 - **`fathom check` warns when a view claims more than its facts say.** A cited sentence that states an absence ("nothing showed exploitation"), a limit ("only from the advisory"), a totality ("every host"), or a cause ("which is why") that none of its cited facts states gets a `WARN` line with its text, since every citation can resolve while the sentence around it still says something the record doesn't. The exit code is unchanged, but `fathom save` refuses while warnings remain unless given `--accept-warnings`. `/fathom:render` treats those words as facts that need their own row, and fills a section the brief requires but the record can't support with **Not recorded** instead of an inference. The `incident` kind now asks the record to capture, while the response is live, how the incident was detected, whether compromise was searched for and what the search found, and each takedown confirmed from the audit trail.
+
+### Fixed
+
+- **`flow-dots` dots paint on pages themed with `light-dark()`.** The chart read its colors as declared text, which a canvas can't paint when a host's tokens are `light-dark()` or `color-mix()`; it now resolves each the way the browser does, in the current scheme.
 
 ## 0.4.0
 
