@@ -78,6 +78,24 @@ NAME = re.compile(r"^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?$")  # a bare recor
 MARKUP = re.compile(r"<[a-zA-Z/!?]")
 DIGITS = re.compile(r"\d+")
 THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}\b)")
+# Words that claim more than a cited fact usually holds: an absence ("nothing showed"),
+# a limit ("only"), a totality ("every"), or a cause ("which is why"). Each is a fact in
+# its own right, so a view may say it only where a cited fact does. Words in one family
+# stand for each other: a fact saying "none" carries a view's "nothing".
+CLAIM_WORDS = {
+    "an absence": re.compile(r"\b(?:no|nothing|none|nobody|no one|never|not from)\b", re.I),
+    "a limit": re.compile(r"\bonly\b", re.I),
+    "a totality": re.compile(r"\b(?:every|all)\b", re.I),
+    # "so that" counts only before a clause's subject (an article, a pronoun, or the end), not
+    # where "that" points at a noun ("so that step had to be written"). A purpose clause with a
+    # bare plural subject ("so that operators can") goes unflagged; that's the price of no tagger.
+    "a cause": re.compile(
+        r"\b(?:which is why|because|therefore"
+        r"|so that(?=\s+(?:the|a|an|it|its|they|their|we|our|you|your|he|she|his|her|i|this|these|those"
+        r"|there|no|nothing|none|every|each|all|any|some)\b|\s*[^\w\s]|\s*$))\b",
+        re.I,
+    ),
+}
 FIELD_TYPES = ("text", "code", "number", "datetime", "date", "url", "enum", "list", "map")
 LEDE = "lede"  # the record's bottom line: both its fact type and its one key
 # Why a fact was retracted. A retraction without one is `wrong`, the original meaning.
@@ -546,10 +564,11 @@ class ViewParser(HTMLParser):
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.stack = []  # (tag, cited keys, literal, hidden)
+        self.stack = []  # (tag, cited keys, literal, hidden, claim id)
         self.meta = {}
         self.cited = set()
         self.numbers = []  # (text, keys, literal)
+        self.claims = []  # [keys, [text, ...], literal]: the words under each citing element
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -559,8 +578,13 @@ class ViewParser(HTMLParser):
             return
         keys = set((a.get("data-fact") or "").split())
         self.cited |= keys
-        parent = self.stack[-1] if self.stack else ("", frozenset(), False, False)
-        self.stack.append((tag, parent[1] | keys, parent[2] or "data-literal" in a, parent[3] or tag in HIDDEN))
+        parent = self.stack[-1] if self.stack else ("", frozenset(), False, False, None)
+        literal = parent[2] or "data-literal" in a
+        claim = parent[4]
+        if keys:
+            claim = len(self.claims)
+            self.claims.append([parent[1] | keys, [], literal])
+        self.stack.append((tag, parent[1] | keys, literal, parent[3] or tag in HIDDEN, claim))
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -574,10 +598,12 @@ class ViewParser(HTMLParser):
                 return
 
     def handle_data(self, data):
-        _, keys, literal, hidden = self.stack[-1] if self.stack else ("", frozenset(), False, False)
+        _, keys, literal, hidden, claim = self.stack[-1] if self.stack else ("", frozenset(), False, False, None)
         if hidden:
             return
         text = " ".join(data.split())
+        if claim is not None and text:
+            self.claims[claim][1].append(text)
         if DIGITS.search(text):
             self.numbers.append((text, keys, literal))
 
@@ -615,7 +641,43 @@ def parse_view(view_path):
     return parser
 
 
-def check(view_path, record):
+def fact_text(row):
+    """Every word a fact's fields say, for matching a view's wording against it."""
+    out = []
+
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            out.append(v)
+
+    walk(row.get("fields"))
+    return " ".join(out)
+
+
+def claim_warnings(parser, facts):
+    """Citing elements whose words claim an absence, a limit, a totality, or a cause no cited fact states."""
+    warnings = []
+    for keys, texts, literal in parser.claims:
+        text = " ".join(texts)
+        if literal or not text:
+            continue
+        said = " ".join(fact_text(facts[k]) for k in keys if k in facts)
+        for family, words in CLAIM_WORDS.items():
+            m = words.search(text)
+            if m and not words.search(said):
+                start = max(0, m.start() - 40)
+                snippet = ("…" if start else "") + text[start:m.end() + 40] + ("…" if m.end() + 40 < len(text) else "")
+                warnings.append((snippet, f"says {m.group(0)!r}, {family} none of {', '.join(sorted(keys))} states"))
+    return warnings
+
+
+def check(view_path, record, warned=None):
+    """Checks a view and prints the verdict. Claim warnings go to `warned` when given; they never fail the check."""
     parser = parse_view(view_path)
     failures = []
     stamp = parser.meta.get("fathom-version")
@@ -667,6 +729,11 @@ def check(view_path, record):
         hit = [f"{k} ({', '.join(into[k][rel])})" for k in sorted(parser.cited & set(facts)) if into.get(k, {}).get(rel)]
         if hit:
             print(f"  cites facts {rel} others; say so or drop them: {', '.join(hit)}")
+    warnings = claim_warnings(parser, facts)
+    for where, why in warnings:
+        print(f"  WARN {where}: {why}; record it as a fact, cite the fact that says it, or reword")
+    if warned is not None:
+        warned.extend(warnings)
     return 3 if failures else 0
 
 
@@ -1101,10 +1168,15 @@ def cmd_save(args):
     src = Path(args.view)
     if not src.is_file():
         fail(f"no view at {src}")
-    status = check(src, record)
+    warned = []
+    status = check(src, record, warned)
     if status:
         print(f"fathom: saved nothing: {src} fails its check", file=sys.stderr)
         return status
+    if warned and not args.accept_warnings:
+        print(f"fathom: saved nothing: {src} has {len(warned)} claim warning(s); reword them, record the facts they need, "
+              "or pass --accept-warnings once each one is vetted", file=sys.stderr)
+        return 3
     stamps = parse_view(src).meta
     version, brief = int(stamps["fathom-version"]), stamps["fathom-audience"]
     style = args.style or stamps.get("fathom-style") or None
@@ -1437,6 +1509,8 @@ def build_parser():
     s.add_argument("--record", required=True)
     s.add_argument("--name", help="the view's name; defaults to its brief")
     s.add_argument("--style", help="the named style; defaults to the fathom-style stamp")
+    s.add_argument("--accept-warnings", action="store_true",
+                   help="save despite claim warnings (an absence, limit, totality, or cause no cited fact states), once each is vetted")
     s.set_defaults(func=cmd_save)
 
     s = sub.add_parser("publish", help="log where a saved view was published")

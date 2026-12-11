@@ -33,6 +33,16 @@ template records it as its own brief in a kind that extends `incident`.
 ## References
 ```
 
+## Detection and alerting
+
+Render the Detection section, and the note on alerting and SLOs, only from
+recorded facts about detection: what raised the incident, which monitors fired,
+which stayed quiet. When the record holds none, the section says **Not
+recorded**, and the note on alerting says so too. That gap is a finding for the
+meeting, never a sentence inferred from the timeline: "detection came only from
+the advisory" claims that nothing else fired, which only a recorded check can
+say.
+
 ## Action items
 
 Every `action` appears with its state. Two closures count as closed:

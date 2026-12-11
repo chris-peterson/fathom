@@ -534,6 +534,16 @@ When a view is checked, the system shall report how the facts it cites are
 known (measured, observed, inferred) and name the inferred ones, since a passing
 check shows the view matches the record, not that the record is right.
 
+#### `CHECK-07`
+When a cited element states an absence ("no", "nothing", "never", "not from"),
+a limit ("only"), a totality ("every", "all"), or a cause ("because", "which is
+why", "so that") that none of its cited facts states, the system shall warn
+with the element's text.
+
+#### `CHECK-08`
+While a view has `CHECK-07` warnings, the system shall refuse to save it unless
+told to accept them.
+
 ### `ACCESS`
 Who may read a fact: a view is no wider than its narrowest fact
 

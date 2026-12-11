@@ -92,6 +92,16 @@ consistent, confirmed) on every fact the view will state, and record what they
 change before rendering. The guide is the same method `/fathom:proof` rules
 with.
 
+**Absence, limit, totality, and cause are facts of their own.** "Nothing
+showed exploitation", "detection came only from the advisory", "every host",
+"which is why it was safe": each claims more than the event or count it sits
+beside, and a cited fact for the event doesn't carry it. State one only where a
+cited row says it, and an absence only from a row whose basis names what was
+searched ("searched the IIS logs 12:00-16:00, no hits"). When the brief asks for
+a section the record can't fill, the section says **Not recorded**; never fill
+it by inference. A gap the brief exposes is a finding for the reader, and the
+fact to capture next time (`/fathom:record`).
+
 ## 4. Judge who may read each fact
 
 One record feeds every audience, so each render is a chance to send a fact to
@@ -165,15 +175,29 @@ fathom check <view.html> --record <dir>
 | 1 | No record, or no such version | Report it |
 
 The check works on facts, not wording: two renders of the same inputs can phrase
-things differently and both pass.
+things differently and both pass. The one exception is a short list of words
+that claim more than a fact usually holds, an absence ("no", "nothing",
+"never", "not from"), a limit ("only"), a totality ("every", "all"), or a cause
+("which is why", "because", "so that", "therefore"): a citing element that says
+one when none of its cited facts does gets a `WARN` line. Warnings leave the
+exit code alone; they are what step 3's rule missed.
+
+Before saving, reread the view sentence by sentence against the facts each one
+cites, with the five checks from step 3: a sentence passes when its cited facts
+say all of it, not just its subject. Resolve every `WARN` by rewording, by
+citing the fact that does say it, or by recording that fact and rendering again
+from the new version. A reader who wants a ruling on one sentence can ask for
+`/fathom:proof`.
 
 Write the view in the scratchpad, then save it into the record:
 
 ```bash
-fathom save <view.html> --record <dir> [--name <view name>]
+fathom save <view.html> --record <dir> [--name <view name>] [--accept-warnings]
 ```
 
-`save` checks the view again, copies it to `views/<name>/v<N>.html` in the
+`save` checks the view again and refuses while it has failures or claim
+warnings; pass `--accept-warnings` only once you have vetted each warning and
+kept the wording on purpose. It copies it to `views/<name>/v<N>.html` in the
 record, and logs the inputs it came from, so a later `fathom views <dir>` can
 say what has moved since. It prints the saved file's absolute path and, under
 it, the record's `views/` folder and the `pdf` path the view's PDF block now

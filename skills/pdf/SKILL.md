@@ -153,7 +153,9 @@ rules below say what goes on the page; the plan says where it goes.
 - **When condensing**, drop what serves a screen reader of the original:
   minute-by-minute timelines, source columns, instance IDs. Collapse rows that
   all say the same thing into one line and keep every link those rows carried
-  (`orders-api (before | after)`). When a full PDF goes alongside, end with a
+  (`orders-api (before | after)`). A merged line keeps only what every merged
+  row says; a property of one row stays with that row, or the line names which
+  row it belongs to. When a full PDF goes alongside, end with a
   footer naming it as where the dropped detail lives.
 - **End with the conclusion box** when the source has a recommendation, a next
   step, or a closing line. It says what follows from the page, not a restatement

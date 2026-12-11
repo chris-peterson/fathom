@@ -30,3 +30,19 @@ kind's chain.
 - **Look for the natural experiment.** A node that recovered when one factor
   went away and relapsed when it came back is stronger evidence than any single
   correlation.
+- **Record what the postmortem will ask about while the incident is live.**
+  Three things are cheap to capture during the response and nearly impossible
+  to rebuild after it:
+  - **Detection.** What raised the incident, and which monitors fired and which
+    didn't. A monitor that stayed quiet is a fact, with the query or dashboard
+    that shows it; without one, the postmortem's Detection section can only say
+    "Not recorded".
+  - **Whether compromise was looked for.** For a security incident, the search
+    run for exploitation (which logs, which window, which indicators) and what
+    it found. "No sign of exploitation" is a fact only with that search as its
+    basis.
+  - **Each takedown, confirmed.** A service reported offline in chat is a
+    report. Confirm it from the audit trail or the inventory (the scaling call,
+    the instance state, the listener change) and record both rows; when they
+    disagree, record the contradiction.
+

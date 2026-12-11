@@ -163,6 +163,22 @@ practices that make a timeline hold up, and the boundary on touching production
 systems are in **`references/evidence.md`**. Read it before gathering evidence
 for a timeline.
 
+**Record the facts a later document will need while they still exist.** A
+render can't state what the record never held, and some facts are gone once the
+response ends. For an incident, capture as it happens, from a source rather than
+chat alone where one exists:
+
+- **How it was detected**, including which monitors fired and which stayed
+  quiet.
+- **Whether compromise was looked for**: the search, its window, and its
+  result. "Nothing found" is a fact only with that search as its basis.
+- **Each takedown, confirmed** from the audit trail or inventory, beside the
+  chat report of it.
+
+The kind's `sources.md` names where each comes from. When one can't be
+captured, record that as a `gap`, so the view says "Not recorded" rather than
+guessing.
+
 ## 6. Report
 
 After each `fathom add`, report the version it reached (`v<N>`), the keys added
