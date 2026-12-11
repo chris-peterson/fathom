@@ -2,6 +2,7 @@
 name: compact
 description: This skill should be used when a fathom record has grown past what its readers need and should be pruned, such as "/fathom:compact", "compact the record", "clean up the record", "prune facts that no longer matter", "these facts are stale, remove them", or when a fathom hook reports that the conversation was compacted and names records to compact. Finds facts that are wrong, duplicated, or no longer relevant, groups them by theme, and retracts only what the user confirms, theme by theme, never on its own judgment.
 argument-hint: "[<record name or dir>...]"
+background: false
 ---
 
 # Compact
