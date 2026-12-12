@@ -13,6 +13,9 @@ the user's terminal. Like `/copy`, the result lands on the clipboard. Unlike it,
 the text is rewritten for that reader, and it passes the same visibility
 judgment `/fathom:render` makes before a view reaches new readers.
 
+For a fathom view, run the CLI as `${CLAUDE_PLUGIN_ROOT}/scripts/fathom`,
+written `fathom` below.
+
 ## 1. Pick the source
 
 | The user asked for | Source |

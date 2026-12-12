@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`/fathom:slack` and `/fathom:email` find the fathom CLI when given a view.** Both ran `fathom message` without saying where the plugin keeps the script, so converting a view stopped at "command not found"; they now run it from the plugin, as the other skills do.
+
 ## 0.5.0
 
 ### Breaking

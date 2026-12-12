@@ -14,6 +14,9 @@ visibility judgment `/fathom:render` makes before a view reaches new readers.
 Its subject is its bottom line: a reader who reads only the inbox row should
 know where things stand.
 
+For a fathom view, run the CLI as `${CLAUDE_PLUGIN_ROOT}/scripts/fathom`,
+written `fathom` below.
+
 ## 1. Pick the source
 
 | The user asked for | Source |
