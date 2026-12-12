@@ -73,7 +73,7 @@ against the kind's schema, and appends them all or none. Each row:
 ```yaml
 - key: <kebab-case name for the fact, stable across corrections>
   type: <a fact type from the kind's schema>
-  certainty: <measured | observed | inferred>
+  certainty: <measured | observed | estimated | inferred>
   basis: <the record or reasoning the fact rests on>
   fields: {<field>: <value>, ...}
 ```
@@ -82,7 +82,12 @@ against the kind's schema, and appends them all or none. Each row:
 | --- | --- | --- |
 | `measured` | A reproduction or a direct measurement | the measurement and how it was taken |
 | `observed` | Records from the work itself | the record: the audit event, the log line, the job |
+| `estimated` | A projection: arithmetic on recorded facts under a stated assumption, or an expected outcome | the input facts by key and the assumption; what measurement would replace it |
 | `inferred` | Timing or a pattern | the reasoning; put what would confirm it in the claim's `confirm-by` |
+
+Arithmetic on recorded rows with no assumption (a ratio, a sum) keeps the
+weakest certainty of its inputs, with the formula in `basis`. Once an
+assumption enters, it is `estimated`.
 
 Certainty says how the fact is known, not how plausible it is. Where evidence
 comes from, and the order to trust it in, is in

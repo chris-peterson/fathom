@@ -159,8 +159,10 @@ version, or the lede is stale; revise the lede first (step 2).
 - **Lay out a page meant to print** by `/fathom:pdf` step 4's design rules,
   and review its preview against that skill's design checks before saving.
 - **Present, don't compute.** Converting a timestamp to the audience's zone and
-  formatting a number are presentation. A difference, a sum, or a rate is a new
-  fact: record it as a `measure` first.
+  formatting a number are presentation. A difference, a sum, or a rate the
+  view's text states is a new fact: record it as a `measure` first. A chart
+  template is the one exception: it may draw arithmetic on its cited table
+  rows (a total, an elapsed time), since every input is checked.
 
 ## 6. Check
 
@@ -233,7 +235,8 @@ describes.
 | A shared web page | Publish the saved HTML with the `Artifact` tool, with `files: {"<pdf file name>": "<its pdf path>"}` (the name the block points at, as `v<N>.pdf`) and `capabilities: {downloads: true}`. The artifact frame blocks embedded PDFs and download links, so the block draws the PDF's pages with pdf.js and saves it through the `downloads` capability |
 | PDF on its own | `/fathom:pdf` with the saved view and `--record`; it re-checks before printing |
 | A Markdown page on a site that renders its inline HTML (docsify, for one) | Write the page itself as the view, and check the `.md`: the stamps go in as `<meta>` tags, each fact in an HTML element carrying its `data-fact` (a block, or a `<span>` inside a heading), so the published file is the checked one. A plain `#` line holding a number fails the check; cite it with a `<span>`, and strip the tags wherever the site reads the heading as text. Save the `.md` too |
-| Other Markdown, slides, a chat post, a word-processor document | Convert from the checked HTML, keeping every fact as the view states it, and say in the report that the converted copy is outside the check |
+| A chat post or an email | `/fathom:slack` or `/fathom:email` with the saved view as the source: `fathom message` converts the checked view, refusing one that fails, and ends it with the version, audience, and a link to the full view |
+| Other Markdown, slides, a word-processor document | Convert from the checked HTML, keeping every fact as the view states it, and say in the report that the converted copy is outside the check |
 
 Once it is out, log where it went, so drift is measured against what readers
 got:
@@ -245,11 +248,38 @@ fathom publish <view name> --record <dir> --to <url, channel, or list>
 To find what needs rendering again, `fathom views <dir>` lists each view's
 latest render and what has moved since: the cited facts that changed, and
 whether its brief or style did. Render a stale view again rather than editing
-it.
+it. It also names two renders of one view from the same inputs that cite
+different facts: one of them left a fact out or took one in, so vet both
+against the brief and keep the right one.
+
+`save` keeps `views/index.html` beside the saved views: a thumbnail of each
+view's latest render with its audience, version, visibility, staleness, and
+where it went, linking every render and its PDF. `fathom index <dir>` rebuilds
+it, after facts move, without saving a view. Each saved copy also carries a
+folded **Sources** list, left out of print, giving each cited fact's row,
+certainty, when it was recorded, and basis; pointing at a cited element shows
+the same.
 
 A view published once and later edited by hand has drifted from the record.
-When the user brings back an edited view, compare it with what was rendered, and
-offer to record any new fact it carries and render again.
+When a view's published copy may have been edited (the user brings it back, or
+asks whether readers still have what went out), compare it with what was
+published:
+
+```bash
+fathom drift <view name> --record <dir> [--current <file> | --current -] [--to <destination>]
+```
+
+It compares against the saved render, or the exact text a message carried
+(`publish --sent`), and reads the destination itself when it is a file here.
+For an artifact, read it with `read_artifact` and pass the HTML with
+`--current`; for a post or email, ask the user to paste it. It ignores markup
+differences between formats.
+
+| Exit | Meaning | Do |
+| --- | --- | --- |
+| 0 | The copy says what was published | Report it |
+| 4 | Each removed and added block is printed, and each number the edit adds that no fact holds | Offer to record what the edit adds (`/fathom:record`, with the edited copy as the basis), then render again; never edit the saved view to match |
+| 1 | No publish logged, or the copy can't be read from where it went | Ask for the copy; never report no drift without reading it |
 
 ## 8. Report
 

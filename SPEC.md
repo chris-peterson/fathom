@@ -29,7 +29,8 @@ below its category's heading, so every requirement has a linkable anchor
   can extend another.
 - **version**: a point in the record's history. Reading the record *as of* a
   version gives, for each fact, the latest row recorded at or before it.
-- **certainty**: how a fact is known: measured, observed, or inferred.
+- **certainty**: how a fact is known: measured, observed, estimated (a
+  projection from recorded facts under a stated assumption), or inferred.
 - **visibility**: who may see something, in the levels a GitLab project uses:
   public (anyone), internal (anyone in the organization), or private (the
   people on the work). A fact's visibility is who can see its source; a view's
@@ -87,8 +88,9 @@ When a fact changes, the system shall add a row for the new version and keep
 every earlier row.
 
 #### `RECORD-03`
-The system shall generate the record's storage and its validation from the
-schema.
+The system shall validate every row against the schema of the record's kind,
+and store the rows of every kind in the same form, so the core holds no
+knowledge of any one kind (`DESIGN-02`).
 
 #### `RECORD-04`
 If a row does not validate against the schema, then the system shall refuse to
@@ -386,8 +388,9 @@ the system shall keep both rather than replace the earlier one.
 
 #### `VIEW-13`
 When a view is published, the system shall log where it went, when, and which
-saved render it was, so the published text is what drift is measured against
-(`DRIFT-01`).
+saved render it was, and keep the exact text sent where the view went out
+converted (a chat post, an email), so the published text is what drift is
+measured against (`DRIFT-01`).
 
 #### `VIEW-14`
 When asked for a record's views, the system shall report each view's latest
@@ -445,8 +448,10 @@ own PDF.
 
 #### `VIEW-23`
 The system shall draw a chart from a chart template only from tables of cited
-rows in the view itself, so `fathom check` reads every number the chart draws,
-and a reader without its script, or on paper, still has the numbers.
+rows in the view itself, and draw no number but those rows' values and
+arithmetic on them that assumes nothing (a sum, a difference, an elapsed time),
+so the view's check covers every input the chart draws from, and a reader
+without its script, or on paper, still has the numbers.
 
 #### `VIEW-24`
 When a view shows how things move through stages of a path, the system shall
@@ -455,12 +460,6 @@ shows the volume on each link, the split by status at each node, and what
 changed since the previous state, in preference to a sankey diagram, which
 shows only the volume of one state.
 
-#### `VIEW-26`
-When a reader points at a moving dot in a chart of things moving through
-stages, the system shall hold that dot still and name the row it stands for,
-and shall send no dots along a row the view marks as still, while still counting
-its weight, so motion shows only what is moving now.
-
 #### `VIEW-25`
 When a view shows how long each of several items took to get done, the system
 shall offer a chart that draws every item on one shared clock, with the work
@@ -468,6 +467,32 @@ that produced it as a box, the time from its first activity to its end event as
 whiskers, each failure marked where it happened, and the elapsed time per item,
 in preference to a Gantt chart or a table of durations, which show the length
 but not where the time went.
+
+#### `VIEW-26`
+When a reader points at a moving dot in a chart of things moving through
+stages, the system shall hold that dot still and name the row it stands for,
+and shall send no dots along a row the view marks as still, while still counting
+its weight, so motion shows only what is moving now.
+
+#### `VIEW-27`
+When a view is saved, and when asked for an index of a record's views, the
+system shall write a page beside the saved views that shows each view's latest
+render as a thumbnail with its audience, the record version it was rendered
+at, its visibility, whether it is stale and why, and where it was published,
+and links every saved render of it and each render's PDF.
+
+#### `VIEW-28`
+When asked for a record's views, the system shall name any two saved renders of
+one view from the same inputs (version, brief, style, chart templates, and
+visibility) that cite different facts, so a render that broke `VIEW-06` is
+found rather than published.
+
+#### `VIEW-29`
+When a view is saved, the system shall add to the saved copy, out of print, a
+list of every fact it cites with that fact's row, when it was recorded, its
+certainty, and its basis as of the view's version, and show the same for a
+cited element its reader points at, so a reader can see a view's sources
+(`CITE-02`) without the record.
 
 ### `COMM`
 Communication style: how a view reads
@@ -537,7 +562,8 @@ stamped with.
 
 #### `CHECK-06`
 When a view is checked, the system shall report how the facts it cites are
-known (measured, observed, inferred) and name the inferred ones, since a passing
+known (measured, observed, estimated, inferred) and name the estimated and
+inferred ones, since a passing
 check shows the view matches the record, not that the record is right.
 
 #### `CHECK-07`
@@ -686,7 +712,7 @@ its key.
 #### `PROOF-04`
 The system shall use one method to record a fact's certainty, vet a fact before
 rendering it, and rule on a claim, so the three mean the same thing by
-`measured`, `observed`, and `inferred`.
+`measured`, `observed`, `estimated`, and `inferred`.
 
 ### `REWRITE`
 Rewriting a reply the reader couldn't read
@@ -755,6 +781,11 @@ on a paste, and rewrite any link written in a form only the engine's API
 accepts before copying (in Slack, `[text](url)` is kept, and `<url|text>` or
 `<url>` is rewritten).
 
+#### `CHAT-09`
+The system shall write each list item in the form the chat engine's composer
+turns into a list on a paste, whichever list marker the draft used, so a pasted
+list indents, wraps, and continues as a list (in Slack, `* `).
+
 ### `DRIFT`
 Views edited by hand
 
@@ -765,4 +796,14 @@ between renders and only an edit after publishing is drift.
 
 #### `DRIFT-02`
 When drift carries a fact the record lacks, the system shall offer to record the
-fact and render again.
+fact and render again, naming each number the edit adds that no fact of the
+record holds.
+
+#### `DRIFT-03`
+If the published copy of a view can't be read from where it went, then the
+system shall ask for the copy rather than report that the view has not drifted.
+
+#### `DRIFT-04`
+The system shall not report as drift a difference only in markup between
+formats (a Markdown draft and the chat post it became), so drift means a change
+in what the text says.

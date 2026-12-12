@@ -4,6 +4,13 @@
 
 ### Added
 
+- **`/fathom:email` sends the last reply or a view as an email.** The subject is the bottom line, the body is judged against who receives it, and it lands on the clipboard as rich text a mail client renders, or plain text with each link spelled out (`--style plain`).
+- **A view becomes a chat post or an email without being rewritten.** `fathom message <view> --record <dir>` turns a checked view into Markdown, refusing one that fails its check, with tables as one list item per row and charts left to their tables, and ends it with the record version, the audience, and a link to the full view where it was published. `/fathom:slack` and `/fathom:email` take a saved view as their source this way, through the same converters they use for the session's own text, so both refuse the same secrets and home-directory paths.
+- **`fathom drift` says whether a published view was edited after it went out.** It compares the copy readers have (a file, or one passed with `--current`, such as an artifact read back) against what was published, ignoring markup differences between formats, prints each changed block, and names each number the edit adds that no fact holds, so it can be recorded and the view rendered again. `fathom publish --sent <file>` keeps the exact text of a chat post or email for that comparison.
+- **An index of a record's views.** `fathom save` keeps `views/index.html` beside the saved views: a thumbnail of each view's latest render with its audience, the record version it was rendered at, its visibility, whether it is stale and why, and where it was published, linking every render and its PDF. `fathom index <record>` rebuilds it after facts move.
+- **A saved view shows its sources.** Each saved copy carries a folded **Sources** list, left out of print, with each cited fact's row, certainty, when it was recorded, and its basis as of the view's version; pointing at a cited element shows the same.
+- **`fathom views` names renders that disagree.** Two saved renders of one view from the same inputs that cite different facts are named with the facts only one of them cites.
+- **An `estimated` certainty for projections.** A number worked forward from recorded facts under a stated assumption (`172 MRs × $0.39 = $67/month`), or an outcome expected but not yet seen, is now `estimated` rather than `inferred`, so a view's badge can say what it is and `fathom check` and `save` name estimated facts on their own line. Arithmetic with no assumption (a ratio of two measured rows) keeps the weakest certainty of its inputs. Existing records stay valid; correcting an `inferred` row to `estimated` is a new row, so views citing it report stale until rendered again.
 - **A flowing dot says what it is.** In a `flow-dots` chart, pointing at a moving dot stops it, rings it, and names its row: series, the nodes on its path, status, and weight. The catch radius is wide enough to take a moving dot.
 - **Rows that count but don't move.** Mark a `flow-dots` row `data-fd-still` and it keeps its weight in every ring, bar, and total, but sends no dots and its links fade, so the motion on the chart is only what is moving now.
 - **Series in the host's own colors.** A `flow-dots` series cell can carry `data-fd-color` (any CSS color, `light-dark()` included), so a team palette its readers already know carries into the chart, past the five reference colors.
@@ -13,6 +20,14 @@
 
 ### Fixed
 
+- **A map field refuses markup in its values**, as text and list fields already did.
+- **A row without a visibility takes the one before it in the same addition**, not only from rows already recorded.
+- **Reclassifying a cited fact no longer makes a view stale.** `fathom views` compares what each cited fact says, as the lede's staleness already did.
+- **`fathom save` and `views --path` print absolute paths** wherever the record is, so the path opens from any terminal.
+- **A brief must name its `verbosity`**, which every shipped brief already did; one without it is refused like one missing any other field.
+- **`fathom metrics` reports each hook on its own line**, `pre-compact` included.
+- **`to-pdf.py` checks a stamped view passed as a URL**, `file://` or `https://`, where it used to print any URL unchecked.
+- **`/fathom:slack` lists paste as Slack lists.** Every list marker (`-`, `+`, `*`) now comes out as `* `, which the composer turns into a real list, where a literal `•` only looked like one: it didn't indent, wrap, or continue when edited.
 - **`flow-dots` dots paint on pages themed with `light-dark()`.** The chart read its colors as declared text, which a canvas can't paint when a host's tokens are `light-dark()` or `color-mix()`; it now resolves each the way the browser does, in the current scheme.
 
 ## 0.4.0

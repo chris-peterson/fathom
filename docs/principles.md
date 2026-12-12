@@ -168,7 +168,7 @@ up nothing.
 ### 7. Facts carry their provenance
 
 Each fact records where it came from and how it is known: measured, observed,
-or inferred from a pattern. A view shows that certainty in its audience's
+estimated from other facts under an assumption, or inferred from a pattern. A view shows that certainty in its audience's
 terms. An engineer sees the basis next to the claim; a manager sees a label.
 
 ### 8. The record is append-only and versioned

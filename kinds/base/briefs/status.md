@@ -23,4 +23,6 @@ Open with the bottom line, then the facts that support it, then what is left.
 4. **Where the detail is.** A link to the analysis view.
 
 Show certainty as a label only where it changes what the reader should do: a
-claim still `inferred` reads as "likely" with what would confirm it.
+claim still `inferred` reads as "likely" with what would confirm it, and an
+`estimated` figure reads as "estimated" (or "about") with the assumption it
+rests on.

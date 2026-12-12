@@ -13,8 +13,9 @@ requirement in the same commit.
 SPEC.md              requirements (EARS), the source of record for behavior
 docs/principles.md   why documents are views, and the patterns this follows
 docs/extending.md    how a team adds or extends a kind
-scripts/fathom       the CLI: record, kinds, briefs, and the view check
-skills/              fathom:record, fathom:render, fathom:pdf, fathom:compact, fathom:proof, fathom:wtf, fathom:slack
+scripts/fathom       the CLI: record, kinds, briefs, the view check, messages, and drift
+scripts/exposure.py  what no message may carry (secrets, home paths), shared by the message converters
+skills/              fathom:record, fathom:render, fathom:pdf, fathom:compact, fathom:proof, fathom:wtf, fathom:slack, fathom:email
 hooks/               compaction (carry a record's reasoning through it, then compact), and the tack subscriber
 guides/              long-form methods the skills name by path (verification, visibility)
 skills/render/styles/ named view styles, one stylesheet each (how-to)
@@ -29,8 +30,9 @@ Every script is a self-contained [uv](https://docs.astral.sh/uv/) script: its
 dependencies sit in the `# /// script` header, so they run directly with no
 install step. `skills/pdf/scripts/to-pdf.py` also needs Google Chrome installed,
 since it prints through Playwright's `chrome` channel, and
-`skills/slack/scripts/to-slack.py` copies with `pbcopy` (`--no-copy` only
-prints).
+`skills/slack/scripts/to-slack.py` and `skills/email/scripts/to-email.py` copy
+with `pbcopy` (`--no-copy` only prints; rich email goes through macOS
+`textutil`).
 
 ```bash
 scripts/fathom --help                    # every subcommand and exit code
@@ -83,10 +85,19 @@ Verify a change by exercising the CLI against a scratch record outside the repo:
   `views/<name>/v<N>.html`, points the scaffold's PDF block at `v<N>.pdf`
   beside it (which the render prints, so every page and artifact embeds its
   PDF with a download button), and logs its inputs (brief, style, and chart
-  digests included) to `views/renders.jsonl`; `publish` logs where it went, and
+  digests included) to `views/renders.jsonl`, adds a folded Sources list of
+  each cited row, and rebuilds `views/index.html` (`fathom index` rebuilds it
+  alone); `publish` logs where it went, and
   `views` reports what has moved since each render (`views --path <name>`
   prints the latest render's absolute path). `to-pdf.py` refuses a
   stamped view unless given `--record`, and runs the check before printing.
+- **Messages and drift.** `fathom message` turns a checked view into Markdown
+  for `to-slack.py` or `to-email.py`, refusing one that fails its check and
+  ending it with the version, audience, and link; each converter takes the
+  session's text the same way. `publish --sent` keeps the exact text a message
+  carried, and `fathom drift` compares the published copy (a local file, or one
+  passed with `--current`) against it, exit 4 when it was edited, naming numbers
+  the record doesn't hold.
 - **Plugin root.** Skills call the CLI as `${CLAUDE_PLUGIN_ROOT}/scripts/fathom`;
   run from a checkout, the script falls back to its own parent directory to find
   `kinds/`.

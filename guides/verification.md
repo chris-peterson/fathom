@@ -20,12 +20,21 @@ A claim's certainty says how it is known, not how plausible it is. The record's
 | --- | --- | --- | --- |
 | `measured` | High | A reproduction, a run, or a direct measurement: tests that cover the path and pass, a command whose output shows it | the measurement and how it was taken |
 | `observed` | Medium | The work's own record, read: the source file at a line, the audit event, the log line, the shipped package | the record, specifically enough to open it again |
+| `estimated` | Low | A projection: arithmetic on recorded facts under a stated assumption, or an outcome expected but not yet seen | the input facts by key, the assumption, and what measurement would replace it |
 | `inferred` | Low | Timing, a pattern, general knowledge, or memory | the reasoning, and what would confirm it (`confirm-by`) |
 
 A plausible explanation is the dangerous one: it reads as known, so nobody
 checks it, and the next decision is built on it. When the data can't be
 reached, say so: "my guess is X, but I haven't checked it." Then the claim is
 `inferred`, and says what would confirm it.
+
+**Arithmetic on recorded facts keeps their certainty until an assumption
+enters.** A ratio or a sum of two measured rows (`$326.41 ÷ 842 = $0.39`) is
+`measured`, with the formula in its basis; of an observed row, it is
+`observed`, the weakest of its inputs. Once the arithmetic assumes something
+the record doesn't hold (a rate carried to another team, a volume next month),
+it is `estimated`: worked forward from inputs, where an inference reasons back
+from evidence.
 
 **Never write "verified", "confirmed", or "checked" for something you only
 believe.** Saying a check happened stops the reader from doubting it, so run the
@@ -72,7 +81,7 @@ or a reply builds on one, run these checks:
 | --- | --- | --- |
 | **Firsthand** | The basis is another document about the work (an earlier view, a post, a summary, a slide) rather than the work's own record | Open what that document drew on, and record the fact again with that basis. A plan or an opinion stays secondhand; say whose it is |
 | **Read** | The basis names a file, page, or command nobody in the session opened | Open it now. When it doesn't say what the fact says, record the correction the way `/fathom:record` treats a contradiction |
-| **Earned** | A count, summary, or comparison of other facts is marked `observed` | Record it again as `inferred`, naming the facts it rests on in `confirm-by` |
+| **Earned** | A summary or comparison of other facts is marked `observed`, or a projection is marked anything but `estimated` | Record a summary again as `inferred`, naming the facts it rests on in `confirm-by`; a projection as `estimated`, naming its inputs and its assumption |
 | **Consistent** | Two facts can't both hold: an absolute claim beside its own exception, two values for one thing | Name both keys, both values, and both bases, then record the resolution. Don't pick one quietly |
 | **Confirmed** | A fact the bottom line rests on, a breaking change, or a command the reader will run is only secondhand or inferred | Confirm it against the primary source (the tag, the release page, the code, a reproduction) and record it again with that basis, as `measured` when you reproduced it |
 
