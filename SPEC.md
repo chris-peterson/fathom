@@ -388,8 +388,9 @@ the system shall keep both rather than replace the earlier one.
 
 #### `VIEW-13`
 When a view is published, the system shall log where it went, when, and which
-saved render it was, so the published text is what drift is measured against
-(`DRIFT-01`).
+saved render it was, and keep the exact text sent where the view went out
+converted (a chat post, an email), so the published text is what drift is
+measured against (`DRIFT-01`).
 
 #### `VIEW-14`
 When asked for a record's views, the system shall report each view's latest
@@ -795,4 +796,14 @@ between renders and only an edit after publishing is drift.
 
 #### `DRIFT-02`
 When drift carries a fact the record lacks, the system shall offer to record the
-fact and render again.
+fact and render again, naming each number the edit adds that no fact of the
+record holds.
+
+#### `DRIFT-03`
+If the published copy of a view can't be read from where it went, then the
+system shall ask for the copy rather than report that the view has not drifted.
+
+#### `DRIFT-04`
+The system shall not report as drift a difference only in markup between
+formats (a Markdown draft and the chat post it became), so drift means a change
+in what the text says.

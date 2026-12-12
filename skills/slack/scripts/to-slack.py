@@ -5,6 +5,11 @@
 """Convert a markdown draft to Slack markup, print it, and copy it to the clipboard.
 
 Usage: to-slack.py [--no-copy] < draft.md
+       fathom message <view.html> --record <dir> | to-slack.py [--no-copy]
+
+The draft is what the session said, or a checked view that `fathom message`
+turned into Markdown: one converter for both, so a post is held to the same
+rules whichever it came from.
 
 Rewrites the syntax Slack renders differently (bold, italic, strikethrough,
 headings, every list marker (`-`, `+`, `*`) to the `* ` the composer turns
@@ -30,20 +35,16 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
+
+# One check for every message format (FORMAT-12), shared with to-email.py.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+from exposure import exposure  # noqa: E402
 
 FENCE = re.compile(r"^(```|~~~)")
 CODE_SPAN = re.compile(r"`[^`\n]+`")
 TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
 PROMPT_MARKER = re.compile(r"^(\s*>\s*(?:\*\*|__|\*|_)?)(?:❯|›|\$|%)\s+")
-SECRET = re.compile(
-    r"\bAKIA[0-9A-Z]{16}\b"
-    r"|\bgh[pousr]_[A-Za-z0-9]{36,}"
-    r"|\bglpat-[A-Za-z0-9_-]{20,}"
-    r"|\bxox[abporse]-[A-Za-z0-9-]{10,}"
-    r"|\bsk-[A-Za-z0-9_-]{20,}"
-    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
-)
-HOME_PATH = re.compile(r"(?<![\w.~])(?:/Users/|/home/|[A-Za-z]:\\Users\\)[^/\\\s`'\"]+")
 
 
 def convert_prose(line):
@@ -70,15 +71,6 @@ def convert_prose(line):
     if bullet:
         line = f"{bullet.group(1)}* {line}"
     return re.sub(r"\x00(\d+)\x00", lambda m: spans[int(m.group(1))], line)
-
-
-def exposure(n, line):
-    found = []
-    if SECRET.search(line):
-        found.append(f"line {n}: looks like a secret value (name the secret instead)")
-    if HOME_PATH.search(line):
-        found.append(f"line {n}: a path under a home directory (link the forge file or drop it)")
-    return found
 
 
 def convert(text):

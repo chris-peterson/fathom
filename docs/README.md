@@ -99,14 +99,16 @@ instead to keep a record anywhere else.
 
 A record keeps its facts in `record.jsonl` and what was rendered from them in
 `views/`. Each saved view is logged with the record version, brief, and style
-it came from, so `views` can tell you which documents are stale and why.
+it came from, so `views` can tell you which documents are stale and why, and
+`views/index.html` shows them all as thumbnails. Once a view is published,
+`drift` tells you whether the copy readers have was edited after it went out.
 
 `scripts/fathom --help` documents every subcommand and exit code. The behavior
 each one promises is in the [Requirements](/spec).
 
 ## Utilities
 
-Three commands work on a single reply rather than a record. They share the
+These commands work on a single reply, or turn a view into a message. They share the
 record's methods, so they mean the same things by the same words.
 
 - **[`/fathom:proof`](/skills/proof)** rules a claim true or false, with the
@@ -118,4 +120,8 @@ record's methods, so they mean the same things by the same words.
   framing rules briefs use.
 - **[`/fathom:slack`](/skills/slack)** rewrites the last reply for a channel and
   copies it in Slack's markup, or shares the exchange itself (`transcript`).
-  Like a view, a post is judged against who can read the channel.
+  Like a view, a post is judged against who can read the channel. Given a
+  saved view, it converts the checked view instead of rewriting it.
+- **[`/fathom:email`](/skills/email)** writes the last reply, or a checked
+  view, as an email: the subject is the bottom line, and the body lands on the
+  clipboard as rich or plain text, judged against who receives it.

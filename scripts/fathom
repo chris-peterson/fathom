@@ -52,6 +52,7 @@ Exit codes:
   1  bad input, an invalid row, or a missing record, kind, or brief
   2  usage
   3  check found failures; each is printed with its text
+  4  drift found: a published view's text differs from what was published
 """
 import argparse
 import fcntl
@@ -1301,10 +1302,25 @@ def cmd_publish(args):
     if args.file:
         render = next((r for r in log if r["event"] == "rendered" and r["file"] == args.file), None) or \
             fail(f"no saved render at {args.file}")
-    row = {"n": len(log) + 1, "event": "published", "at": now(), "view": render["view"], "file": render["file"],
+    n = len(log) + 1
+    row = {"n": n, "event": "published", "at": now(), "view": render["view"], "file": render["file"],
            "render": render["n"], "to": args.to}
-    append_jsonl(record.views / "renders.jsonl", [row])
-    print(f"{render['file']}: published to {args.to}")
+    if args.sent:
+        # A message converted from the view is what its readers got, so drift is measured against it, not the HTML.
+        sent = Path(args.sent)
+        if not sent.is_file():
+            fail(f"no file at {sent} to keep as the text that was sent")
+        keep = record.views / render["view"] / "sent" / f"{n}{sent.suffix or '.txt'}"
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        keep.write_bytes(sent.read_bytes())
+        row["sent"] = str(keep.relative_to(record.dir))
+    try:
+        append_jsonl(record.views / "renders.jsonl", [row])
+    except OSError as e:
+        if args.sent:
+            keep.unlink(missing_ok=True)
+        fail(f"logged nothing: {e}")
+    print(f"{render['file']}: published to {args.to}" + (f"; kept the text sent as {row['sent']}" if args.sent else ""))
 
 
 def staleness(record, render):
@@ -1463,6 +1479,277 @@ def write_index(record):
 def cmd_index(args):
     print(write_index(Record(args.record)))
     return 0
+
+
+SKIP_IN_MESSAGE = HIDDEN | {"svg", "canvas", "button", "footer", "iframe", "object", "nav"}
+BLOCKS = {"p", "div", "section", "header", "main", "article", "aside", "figure", "figcaption", "dl", "dt", "dd",
+          "ul", "ol", "table", "caption", "details", "summary", "hr"}
+
+
+class MessageWriter(HTMLParser):
+    """A checked view as Markdown: the text its reader sees, each fact as the view states it, and nothing else.
+
+    Charts, buttons, the PDF block, the sources list, and the footer stay out: a chart's
+    numbers are in its tables, which become lists, and the message gets its own trailer.
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack, self.lines, self.buf = [], [], ""
+        self.lists, self.href, self.quote = [], [], 0
+        self.pre, self.table, self.cell = None, None, None
+        self.bottom_line, self._lede = None, None
+
+    def skipping(self):
+        return bool(self.stack) and self.stack[-1][1]
+
+    def flush(self, item=False):
+        """End the text so far as a line; a list item's line keeps no blank after it, so the list stays tight."""
+        lead = re.match(r"\s*", self.buf).group(0) if item else ""
+        text = lead + " ".join(self.buf.split())
+        self.buf = ""
+        if text.strip():
+            self.lines.append(("> " * self.quote) + text)
+            if not item:
+                self.lines.append("")
+
+    def emit(self, text):
+        if self.cell is not None:
+            self.cell.append(text)
+        elif self.pre is not None:
+            self.pre.append(text)
+        else:
+            self.buf += text
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "br" and not self.skipping():
+            self.emit("\n" if self.pre is not None else " ")
+        if tag in VOID:
+            return
+        skip = self.skipping() or tag in SKIP_IN_MESSAGE or "data-fathom-pdf" in a or "data-fathom-sources" in a \
+            or "hidden" in a or a.get("aria-hidden") == "true"
+        self.stack.append((tag, skip))
+        if skip:
+            return
+        if LEDE in (a.get("data-fact") or "").split() and self.bottom_line is None and self._lede is None:
+            self._lede = len(self.stack)
+            self._lede_text = []
+        if re.fullmatch(r"h[1-6]", tag):
+            self.flush()
+            self.buf = "#" * int(tag[1]) + " "
+        elif tag == "li":
+            self.flush(item=True)
+            depth = len(self.lists)
+            kind = self.lists[-1] if self.lists else ["ul", 0]
+            kind[1] += 1
+            self.buf = "  " * max(depth - 1, 0) + ("- " if kind[0] == "ul" else f"{kind[1]}. ")
+        elif tag in ("ul", "ol"):
+            self.flush(item=bool(self.lists))
+            self.lists.append([tag, 0])
+        elif tag == "blockquote":
+            self.flush()
+            self.quote += 1
+        elif tag == "pre":
+            self.flush()
+            self.pre = []
+        elif tag == "table":
+            self.flush()
+            self.table = []
+        elif tag == "tr" and self.table is not None:
+            self.table.append([False, []])
+        elif tag in ("td", "th") and self.table is not None and self.table:
+            self.table[-1][0] |= tag == "th"
+            self.cell = []
+        elif tag in BLOCKS:
+            self.flush()
+        elif tag in ("strong", "b"):
+            self.emit("**")
+        elif tag in ("em", "i"):
+            self.emit("*")
+        elif tag == "code" and self.pre is None:
+            self.emit("`")
+        elif tag == "a":
+            self.href.append(a.get("href") or "")
+            self.emit("[")
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                skipped = self.stack[i][1]
+                if self._lede is not None and len(self.stack) >= self._lede and i + 1 <= self._lede:
+                    self.bottom_line = " ".join(" ".join(self._lede_text).split())
+                    self._lede = None
+                del self.stack[i:]
+                break
+        else:
+            return
+        if skipped:
+            return
+        if tag == "li":
+            self.flush(item=True)
+        elif re.fullmatch(r"h[1-6]", tag) or tag in BLOCKS - {"table", "ul", "ol"}:
+            self.flush()
+        elif tag in ("ul", "ol") and self.lists:
+            self.flush(item=True)
+            self.lists.pop()
+            if not self.lists and self.lines and self.lines[-1]:
+                self.lines.append("")
+        elif tag == "blockquote":
+            self.flush()
+            self.quote = max(self.quote - 1, 0)
+        elif tag == "pre" and self.pre is not None:
+            body = "".join(self.pre).strip("\n")
+            self.pre = None
+            self.lines += ["```", *body.splitlines(), "```", ""]
+        elif tag in ("td", "th") and self.cell is not None:
+            self.table[-1][1].append(" ".join("".join(self.cell).split()))
+            self.cell = None
+        elif tag == "table" and self.table is not None:
+            rows, self.table = [r for r in self.table if any(r[1])], None
+            head = rows[0][1] if rows and rows[0][0] else None
+            for is_head, cells in rows[1:] if head else rows:
+                pairs = [f"{h}: {c}" if h and c else c for h, c in zip(head or [""] * len(cells), cells)]
+                self.lines.append("- " + " · ".join(p for p in pairs if p))
+            self.lines.append("")
+        elif tag in ("strong", "b"):
+            self.emit("**")
+        elif tag in ("em", "i"):
+            self.emit("*")
+        elif tag == "code" and self.pre is None:
+            self.emit("`")
+        elif tag == "a" and self.href:
+            href = self.href.pop()
+            self.emit(f"]({href})" if href and not href.startswith("#") else "]")
+
+    def handle_data(self, data):
+        if self.skipping():
+            return
+        if self._lede is not None:
+            self._lede_text.append(data)
+        self.emit(data if self.pre is not None else re.sub(r"\s+", " ", data))
+
+    def markdown(self):
+        self.flush()
+        text = "\n".join(self.lines)
+        text = re.sub(r"\[([^\]]*)\]\(\)", r"\1", text)
+        return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+
+
+def published_link(record, view_path):
+    """Where the saved render at view_path was last published, when that is a link a reader can open."""
+    try:
+        rel = str(Path(view_path).resolve().relative_to(record.dir.resolve()))
+    except ValueError:
+        return None
+    links = [p["to"] for p in renders(record) if p["event"] == "published" and p["file"] == rel and re.match(r"https?://", p["to"])]
+    return links[-1] if links else None
+
+
+def cmd_message(args):
+    """A checked view as Markdown for a message converter (to-slack.py, to-email.py), ending with where it came from."""
+    record = Record(args.record)
+    with open(os.devnull, "w") as quiet:
+        out, sys.stdout = sys.stdout, quiet
+        try:
+            status = check(args.view, record)
+        finally:
+            sys.stdout = out
+    if status:
+        check(args.view, record)  # again, aloud, so the failures are on stdout
+        print(f"fathom: converted nothing: {args.view} fails its check", file=sys.stderr)
+        return status
+    stamps = parse_view(args.view).meta
+    writer = MessageWriter()
+    writer.feed(Path(args.view).read_text())
+    if args.subject:
+        if not writer.bottom_line:
+            fail(f"{args.view} has no element citing {LEDE!r}; a view opens with its bottom line (COMM-01)")
+        print(writer.bottom_line)
+        return 0
+    version, audience = stamps["fathom-version"], stamps["fathom-audience"]
+    title = record.meta(int(version)).get("title") or record.dir.name
+    link = args.link or published_link(record, args.view)
+    trailer = f"*From {title}, record v{version}, written for {audience}.*"
+    if link:
+        trailer += f" [The full view]({link})"
+    print(writer.markdown() + "\n" + trailer)
+    return 0
+
+
+BLOCK_TAG = re.compile(r"<(?:p|div|h[1-6]|li|table|body|html|section|article)\b", re.I)
+
+
+def text_blocks(text):
+    """What a reader reads, one block per paragraph, heading, list item, or table row; HTML read the way a message is."""
+    if BLOCK_TAG.search(text):
+        writer = MessageWriter()
+        writer.feed(text)
+        lines = writer.markdown().splitlines()
+    else:
+        lines = text.splitlines()
+    return [line.strip() for line in lines if line.strip() and not FENCE_LINE.match(line.strip())]
+
+
+FENCE_LINE = re.compile(r"^(```|~~~)")
+
+
+def said(block):
+    """A block's words, apart from markup that differs between formats (Markdown, Slack, HTML)."""
+    block = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", block)
+    block = re.sub(r"^(?:[-*+•]|\d+\.|>|#+)\s+", "", block)
+    return " ".join(re.sub(r"[*_~`]", "", block).split()).lower()
+
+
+def cmd_drift(args):
+    """Whether a published view was edited after it went out (DRIFT-01), and what the edit says the record lacks (DRIFT-02)."""
+    import difflib
+    record = Record(args.record)
+    log = renders(record)
+    shipped = [p for p in log if p["event"] == "published" and p["view"] == args.view and (not args.to or p["to"] == args.to)]
+    if not shipped:
+        fail(f"view {args.view!r} has no publish logged{' to ' + args.to if args.to else ''}; "
+             f"`fathom publish` logs one when it goes out")
+    pub = shipped[-1]
+    base_path = record.dir / (pub.get("sent") or pub["file"])
+    if not base_path.is_file():
+        fail(f"{base_path} is missing, so there is nothing to measure drift against")
+    if args.current == "-":
+        current, where = sys.stdin.read(), "stdin"
+    elif args.current:
+        current, where = Path(args.current).read_text(), args.current
+    elif Path(pub["to"]).expanduser().is_file():
+        current, where = Path(pub["to"]).expanduser().read_text(), pub["to"]
+    else:
+        fail(f"{pub['to']} isn't a file here; read the published copy (an artifact with read_artifact, a page "
+             f"from its repo, a post copied from the channel) and pass it with --current <file> or --current -")
+    before, after = text_blocks(base_path.read_text()), text_blocks(current)
+    old, new = [said(b) for b in before], [said(b) for b in after]
+    changes = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if op != "equal":
+            changes.append((before[i1:i2], after[j1:j2]))
+    label = f"{args.view} as published to {pub['to']} ({pub['at'][:10]}, {pub.get('sent') or pub['file']})"
+    if not changes:
+        print(f"{label}: no drift; {where} says what was published")
+        return 0
+    print(f"{label}: drifted; {sum(len(a) for _, a in changes)} block(s) added or changed, "
+          f"{sum(len(b) for b, _ in changes)} removed or changed, against {where}")
+    for gone, came in changes:
+        for b in gone:
+            print(f"  - {b}")
+        for b in came:
+            print(f"  + {b}")
+    held = set().union(*(row_runs(r) for r in record.as_of().values())) if record.rows else set()
+    was = set().union(*(digit_runs(b) for b in before)) if before else set()
+    for gone, came in changes:
+        for b in came:
+            loose = sorted(digit_runs(b) - held - was)
+            if loose:
+                print(f"  new: {', '.join(map(str, loose))} in \"{b[:80]}{'…' if len(b) > 80 else ''}\" "
+                      f"is held by no fact the record has; record it, then render again")
+    print("Each added or changed block may carry a fact the record lacks: offer to record it and render again (DRIFT-02).")
+    return 4
 
 
 def cmd_compact(args):
@@ -1688,7 +1975,22 @@ def build_parser():
     s.add_argument("--record", required=True)
     s.add_argument("--to", required=True, help="where it went: a URL, a channel, a list")
     s.add_argument("--file", help="a saved render other than the view's latest, as views/<name>/v<N>.html")
+    s.add_argument("--sent", help="the exact text that went out, when it was converted (a chat post, an email); kept to measure drift against")
     s.set_defaults(func=cmd_publish)
+
+    s = sub.add_parser("drift", help="whether a published view was edited after it went out, and what the edit adds")
+    s.add_argument("view", help="the view's name")
+    s.add_argument("--record", required=True)
+    s.add_argument("--current", help="the published copy as it reads now, a file or - for stdin; defaults to the destination when it is a file")
+    s.add_argument("--to", help="which publish to compare, by its destination; defaults to the latest")
+    s.set_defaults(func=cmd_drift)
+
+    s = sub.add_parser("message", help="a checked view as Markdown for a chat post or email, ending with its version, audience, and link")
+    s.add_argument("view")
+    s.add_argument("--record", required=True)
+    s.add_argument("--link", help="where readers can open the full view; defaults to where its render was published, when a URL")
+    s.add_argument("--subject", action="store_true", help="print only the view's bottom line: an email's subject")
+    s.set_defaults(func=cmd_message)
 
     s = sub.add_parser("index", help="write views/index.html: each view's latest render as a thumbnail, and whether it is stale")
     s.add_argument("record")

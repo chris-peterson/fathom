@@ -37,6 +37,7 @@ suite:
     - ["/fathom:proof", "Rule a claim true or false, with the evidence"]
     - ["/fathom:wtf", "Rewrite the last reply so you can read it"]
     - ["/fathom:slack", "Share the last reply or the transcript in Slack"]
+    - ["/fathom:email", "Send the last reply or a view as an email"]
   # >>> shipyard:describe — generated from source by `shipyard gen-describe`; do not edit >>>
   describe:
     skills:

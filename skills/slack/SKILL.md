@@ -1,6 +1,6 @@
 ---
 name: slack
-description: This skill should be used when the user wants something from the session shared in Slack, such as "/fathom:slack", "copy to Slack", "post this in Slack", "write this up for the channel", "copy the transcript for Slack", "summarize this for the team", or "explain this in Slack for a non-technical audience". Rewrites the last reply (or the transcript, a paste, or what the arguments name) for Slack's composer, withholds what the channel's readers may not see, converts it to Slack markup, and copies it to the clipboard.
+description: This skill should be used when the user wants something from the session shared in Slack, such as "/fathom:slack", "copy to Slack", "post this in Slack", "write this up for the channel", "copy the transcript for Slack", "summarize this for the team", "post the status view in #incidents", or "explain this in Slack for a non-technical audience". Rewrites the last reply (or the transcript, a paste, a fathom view, or what the arguments name) for Slack's composer, withholds what the channel's readers may not see, converts it to Slack markup, and copies it to the clipboard.
 argument-hint: "[what to share]"
 background: false
 ---
@@ -20,6 +20,7 @@ judgment `/fathom:render` makes before a view reaches new readers.
 | nothing in particular ("copy to Slack", a bare `/fathom:slack`) | The previous reply |
 | something named ("the plan", "the test results", "MR !42") | That. When it isn't in the conversation, say so and stop |
 | the transcript ("copy the transcript for Slack", "the whole session") | This session's turns, in transcript form (step 4) |
+| a fathom view ("post the status view", "share the recap in #team") | The view's latest saved render (`fathom views <record> --path <name>`), converted rather than rewritten (below) |
 | pasted text that is a transcript (prompts, tool activity, replies) | The paste, in transcript form |
 | other pasted text | The paste |
 
@@ -32,6 +33,29 @@ Take the facts from what was already said or done; don't investigate anew. The
 message goes out under the user's name and carries their accountability, so the
 draft is written as theirs. The exception is content they want to share without
 having vetted it, and only when they say so (`unvetted`).
+
+**A view is converted, not rewritten.** Its facts were vetted and checked
+against the record, so the post carries each fact as the view states it and no
+fact it doesn't. Compare the channel's visibility (step 3's table) with the
+view's stamped visibility, and when the channel is wider, ask: render again at
+the wider visibility, or post somewhere narrower. Then let the CLI write the
+draft; it refuses a view that fails its check (exit 3, failures printed), and
+ends the draft with the record version, the audience, and a link to the full
+view where its render was published at a URL (`--link <url>` names one):
+
+```bash
+fathom message <view.html> --record <dir> [--link <url>] > <draft.md>
+```
+
+Skip steps 2 to 4 for a view, apart from step 4's table, which the converted
+draft already follows, and go to step 5. When the post needs fewer facts than
+the view carries, render a shorter view (`/fathom:render`) rather than cutting
+this one by hand. Once the user says it was posted, log it with the exact text,
+so drift is measured against what the channel got:
+
+```bash
+fathom publish <view name> --record <dir> --to "slack: #<channel>" --sent <draft.md>
+```
 
 ## 2. Apply the arguments
 

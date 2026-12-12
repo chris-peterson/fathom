@@ -9,6 +9,7 @@
   - [fathom:proof](/skills/proof)
   - [fathom:wtf](/skills/wtf)
   - [fathom:slack](/skills/slack)
+  - [fathom:email](/skills/email)
 - Reference
   - [Extending](/extending)
   - [Requirements](/spec)
