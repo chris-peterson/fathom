@@ -88,8 +88,9 @@ When a fact changes, the system shall add a row for the new version and keep
 every earlier row.
 
 #### `RECORD-03`
-The system shall generate the record's storage and its validation from the
-schema.
+The system shall validate every row against the schema of the record's kind,
+and store the rows of every kind in the same form, so the core holds no
+knowledge of any one kind (`DESIGN-02`).
 
 #### `RECORD-04`
 If a row does not validate against the schema, then the system shall refuse to
@@ -446,8 +447,10 @@ own PDF.
 
 #### `VIEW-23`
 The system shall draw a chart from a chart template only from tables of cited
-rows in the view itself, so `fathom check` reads every number the chart draws,
-and a reader without its script, or on paper, still has the numbers.
+rows in the view itself, and draw no number but those rows' values and
+arithmetic on them that assumes nothing (a sum, a difference, an elapsed time),
+so the view's check covers every input the chart draws from, and a reader
+without its script, or on paper, still has the numbers.
 
 #### `VIEW-24`
 When a view shows how things move through stages of a path, the system shall
@@ -456,12 +459,6 @@ shows the volume on each link, the split by status at each node, and what
 changed since the previous state, in preference to a sankey diagram, which
 shows only the volume of one state.
 
-#### `VIEW-26`
-When a reader points at a moving dot in a chart of things moving through
-stages, the system shall hold that dot still and name the row it stands for,
-and shall send no dots along a row the view marks as still, while still counting
-its weight, so motion shows only what is moving now.
-
 #### `VIEW-25`
 When a view shows how long each of several items took to get done, the system
 shall offer a chart that draws every item on one shared clock, with the work
@@ -469,6 +466,12 @@ that produced it as a box, the time from its first activity to its end event as
 whiskers, each failure marked where it happened, and the elapsed time per item,
 in preference to a Gantt chart or a table of durations, which show the length
 but not where the time went.
+
+#### `VIEW-26`
+When a reader points at a moving dot in a chart of things moving through
+stages, the system shall hold that dot still and name the row it stands for,
+and shall send no dots along a row the view marks as still, while still counting
+its weight, so motion shows only what is moving now.
 
 ### `COMM`
 Communication style: how a view reads

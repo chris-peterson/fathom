@@ -40,6 +40,9 @@ import io
 import re
 import subprocess
 import sys
+import tempfile
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -237,13 +240,31 @@ def write_previews(pdf_path, out_dir):
     return paths
 
 
+def page_text(source):
+    """The page's HTML, from a path, a file:// URL, or a fetch, so a view passed as a URL is checked too."""
+    parsed = urllib.parse.urlparse(source)
+    if parsed.scheme == "file":
+        return Path(urllib.parse.unquote(parsed.path)).read_text()
+    if "://" not in source:
+        return Path(source).expanduser().read_text()
+    try:
+        with urllib.request.urlopen(source, timeout=30) as r:
+            return r.read().decode(r.headers.get_content_charset() or "utf-8", "replace")
+    except (OSError, ValueError) as e:
+        sys.exit(f"could not read {source} to see whether it is a fathom view: {e}")
+
+
 def check_view(args):
-    if "://" in args.source or not FATHOM_STAMP.search(Path(args.source).expanduser().read_text()):
+    text = page_text(args.source)
+    if not FATHOM_STAMP.search(text):
         return
     if not args.record:
         print("this page is a fathom view; pass --record <dir> so it is checked before it prints")
         sys.exit(5)
-    result = subprocess.run([str(FATHOM), "check", args.source, "--record", args.record])
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as copy:
+        copy.write(text)  # check the bytes that will print, wherever they came from
+    result = subprocess.run([str(FATHOM), "check", copy.name, "--record", args.record])
+    Path(copy.name).unlink(missing_ok=True)
     if result.returncode != 0:
         sys.exit(5 if result.returncode == 3 else 1)
 

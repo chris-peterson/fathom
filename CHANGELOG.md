@@ -14,6 +14,13 @@
 
 ### Fixed
 
+- **A map field refuses markup in its values**, as text and list fields already did.
+- **A row without a visibility takes the one before it in the same addition**, not only from rows already recorded.
+- **Reclassifying a cited fact no longer makes a view stale.** `fathom views` compares what each cited fact says, as the lede's staleness already did.
+- **`fathom save` and `views --path` print absolute paths** wherever the record is, so the path opens from any terminal.
+- **A brief must name its `verbosity`**, which every shipped brief already did; one without it is refused like one missing any other field.
+- **`fathom metrics` reports each hook on its own line**, `pre-compact` included.
+- **`to-pdf.py` checks a stamped view passed as a URL**, `file://` or `https://`, where it used to print any URL unchecked.
 - **`/fathom:slack` lists paste as Slack lists.** Every list marker (`-`, `+`, `*`) now comes out as `* `, which the composer turns into a real list, where a literal `•` only looked like one: it didn't indent, wrap, or continue when edited.
 - **`flow-dots` dots paint on pages themed with `light-dark()`.** The chart read its colors as declared text, which a canvas can't paint when a host's tokens are `light-dark()` or `color-mix()`; it now resolves each the way the browser does, in the current scheme.
 

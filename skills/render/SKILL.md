@@ -159,8 +159,10 @@ version, or the lede is stale; revise the lede first (step 2).
 - **Lay out a page meant to print** by `/fathom:pdf` step 4's design rules,
   and review its preview against that skill's design checks before saving.
 - **Present, don't compute.** Converting a timestamp to the audience's zone and
-  formatting a number are presentation. A difference, a sum, or a rate is a new
-  fact: record it as a `measure` first.
+  formatting a number are presentation. A difference, a sum, or a rate the
+  view's text states is a new fact: record it as a `measure` first. A chart
+  template is the one exception: it may draw arithmetic on its cited table
+  rows (a total, an elapsed time), since every input is checked.
 
 ## 6. Check
 

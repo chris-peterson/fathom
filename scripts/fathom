@@ -486,8 +486,9 @@ class Record:
                 for e in errors:
                     print(f"{key}: {e}", file=sys.stderr)
             fail(f"recorded nothing: {len(problems)} of {len(rows)} rows are invalid")
-        for row in pending:
-            earlier = next((r for r in reversed(self.rows) if r["key"] == row["key"]), None)
+        for i, row in enumerate(pending):
+            # the key's previous row may be earlier in this same addition
+            earlier = next((r for r in reversed(self.rows + pending[:i]) if r["key"] == row["key"]), None)
             if "visibility" not in row and not row.get("retracted") and earlier and earlier.get("visibility"):
                 row["visibility"] = earlier["visibility"]
             if "relates" not in row and not row.get("retracted") and earlier and earlier.get("relates"):
@@ -551,6 +552,8 @@ def type_error(value, kind, spec):
     elif kind == "map":
         if not isinstance(value, dict) or not all(isinstance(v, str) for v in value.values()):
             return "must be an object of text values"
+        if any(MARKUP.search(v) for v in value.values()):
+            return "holds markup in a value; store text (Markdown inline code, bold, and links are allowed)"
     else:
         return f"has unknown schema type {kind!r} (types: {', '.join(FIELD_TYPES)})"
     return None
@@ -944,7 +947,7 @@ def resolved_brief(chain, name):
     if not path:
         fail(f"no brief {name!r}; this kind has: {', '.join(sorted(listed(chain, 'briefs'))) or 'none'}")
     meta, _ = front_matter(path)
-    missing = [k for k in ("audience", "visibility", "needs", "bottom-line", "tone", "leaves-out") if not meta.get(k)]
+    missing = [k for k in ("audience", "visibility", "needs", "bottom-line", "tone", "verbosity", "leaves-out") if not meta.get(k)]
     if missing:
         fail(f"{path} is missing {', '.join(missing)} in its front matter")
     if meta["visibility"] not in VISIBILITY:
@@ -1202,11 +1205,12 @@ def cmd_save(args):
             break
         n += 1
     rel = str(dest.relative_to(record.dir))
+    shown, views_dir = dest.resolve(), record.views.resolve()  # absolute, to open from any terminal
     if dest.exists() and any(r["event"] == "rendered" and r["view"] == name and r["file"] == rel for r in log):
-        print(f"{dest}: unchanged; already saved")
-        print(f"  in {record.views}")
+        print(f"{shown}: unchanged; already saved")
+        print(f"  in {views_dir}")
         if embeds_pdf:
-            print(f"  pdf {dest.with_suffix('.pdf')}")
+            print(f"  pdf {shown.with_suffix('.pdf')}")
         return 0
     row = {"n": len(log) + 1, "event": "rendered", "at": now(), "view": name, "file": rel, "version": version,
            "brief": brief, "brief-digest": digests[0], "style": style, "style-digest": digests[1],
@@ -1222,10 +1226,10 @@ def cmd_save(args):
         if not repaired:
             dest.unlink(missing_ok=True)
         fail(f"saved nothing: could not log the render: {e}")
-    print(f"{dest}: {'logged a render an earlier save left unlogged' if repaired else 'saved'}, render {row['n']}")
-    print(f"  in {record.views}")
+    print(f"{shown}: {'logged a render an earlier save left unlogged' if repaired else 'saved'}, render {row['n']}")
+    print(f"  in {views_dir}")
     if embeds_pdf:
-        print(f"  pdf {dest.with_suffix('.pdf')}")
+        print(f"  pdf {shown.with_suffix('.pdf')}")
     return 0
 
 
@@ -1256,7 +1260,8 @@ def staleness(record, render):
     if path.exists():
         then, latest = record.as_of(render["version"]), record.as_of()
         cited = parse_view(path).cited
-        moved = sorted(k for k in cited if (then.get(k) or {}).get("seq") != (latest.get(k) or {}).get("seq"))
+        # a row that only reclassifies a fact's visibility says nothing new (LEDE-06)
+        moved = sorted(k for k in cited if (k in then) != (k in latest) or (k in then and content(then[k]) != content(latest[k])))
         if moved:
             reasons.append(f"{len(moved)} cited facts changed since v{render['version']}: {', '.join(moved)}")
         if LEDE in cited:
@@ -1280,7 +1285,7 @@ def cmd_views(args):
     record = Record(args.record)
     log = renders(record)
     if args.path:
-        print(record.dir / latest_render(log, args.path)["file"])
+        print((record.dir / latest_render(log, args.path)["file"]).resolve())
         return 0
     names = list(dict.fromkeys(r["view"] for r in log if r["event"] == "rendered"))
     if not names:
@@ -1298,7 +1303,7 @@ def cmd_views(args):
             print(f"  published to {p}")
         for why in reasons:
             print(f"  {why}")
-    print(f"{len(names)} views, {stale} stale; record at v{record.version}; in {record.views}")
+    print(f"{len(names)} views, {stale} stale; record at v{record.version}; in {record.views.resolve()}")
     return 0
 
 
@@ -1362,7 +1367,8 @@ def cmd_touched(args):
     return 0
 
 
-FATHOM_HOOKS = ("/hooks/tack.sh", "/hooks/after-compact.sh")  # pre-compact's output goes to the summary, not the context
+FATHOM_HOOKS = ("tack", "after-compact", "pre-compact")
+ADDS_NO_CONTEXT = {"pre-compact"}  # its output goes to the compaction summary, not the context
 FATHOM_CALL = re.compile(r"(^|[\s/;&|(])fathom(\s|$)")
 
 
@@ -1386,7 +1392,7 @@ def cmd_metrics(args):
     if not path.is_file():
         fail(f"no transcript at {path}")
     requests, order, calls, results, tools = {}, [], {}, {}, {}
-    hooks = {"chars": 0, "runs": 0, "ms": []}
+    hooks = {name: {"chars": 0, "runs": 0, "ms": []} for name in FATHOM_HOOKS}
     for line in path.read_text().splitlines():
         try:
             d = json.loads(line)
@@ -1414,12 +1420,14 @@ def cmd_metrics(args):
                     results[block["tool_use_id"]] = (len(order), len(text))
         elif d.get("type") == "attachment":
             att = d.get("attachment") or {}
-            if str(att.get("command", "")).rstrip('"').endswith(FATHOM_HOOKS):
-                hooks["runs"] += 1
-                hooks["ms"].append(int(att.get("durationMs") or 0))
+            ran = re.search(r"fathom[^\s\"]*/hooks/([a-z-]+)\.sh\b", str(att.get("command", "")))  # fathom's, not another plugin's
+            if ran and ran.group(1) in hooks:
+                hook = hooks[ran.group(1)]
+                hook["runs"] += 1
+                hook["ms"].append(int(att.get("durationMs") or 0))
                 text = str(att.get("content") or "")
-                if text.startswith(("fathom", "This session kept fathom")):
-                    hooks["chars"] += len(text)
+                if ran.group(1) not in ADDS_NO_CONTEXT and text.startswith(("fathom", "This session kept fathom")):
+                    hook["chars"] += len(text)
     total_out = sum(u.get("output_tokens", 0) for u in requests.values())
     total_in = sum(u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
                    for u in requests.values())
@@ -1432,9 +1440,10 @@ def cmd_metrics(args):
     print(f"  output writing them about {fathom_out:,.0f} tokens ({fathom_out / max(total_out, 1):.0%} of output)")
     print(f"  results they added  about {added:,.0f} tokens, re-read by later requests for about {carried:,.0f} "
           f"({carried / max(total_in, 1):.0%} of input)")
-    ms = sorted(hooks["ms"]) or [0]
-    print(f"  hooks               {hooks['runs']} runs, median {ms[len(ms) // 2]} ms, max {ms[-1]} ms; "
-          f"context they added about {hooks['chars'] / 4:,.0f} tokens")
+    for name, hook in hooks.items():
+        ms = sorted(hook["ms"]) or [0]
+        added_by = "none (goes to the compaction summary)" if name in ADDS_NO_CONTEXT else f"about {hook['chars'] / 4:,.0f} tokens"
+        print(f"  hook {name:14} {hook['runs']} runs, median {ms[len(ms) // 2]} ms, max {ms[-1]} ms; context added {added_by}")
     return 0
 
 
@@ -1523,7 +1532,7 @@ def build_parser():
     s.add_argument("--file", help="a saved render other than the view's latest, as views/<name>/v<N>.html")
     s.set_defaults(func=cmd_publish)
 
-    s = sub.add_parser("compact", help="what a compaction pass can find mechanically: duplicates and a stale lede")
+    s = sub.add_parser("compact", help="what a compaction pass can find mechanically: duplicates, superseded facts, contradictions, and a stale lede")
     s.add_argument("dir")
     s.set_defaults(func=cmd_compact)
 
