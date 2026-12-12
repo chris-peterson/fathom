@@ -473,6 +473,26 @@ stages, the system shall hold that dot still and name the row it stands for,
 and shall send no dots along a row the view marks as still, while still counting
 its weight, so motion shows only what is moving now.
 
+#### `VIEW-27`
+When a view is saved, and when asked for an index of a record's views, the
+system shall write a page beside the saved views that shows each view's latest
+render as a thumbnail with its audience, the record version it was rendered
+at, its visibility, whether it is stale and why, and where it was published,
+and links every saved render of it and each render's PDF.
+
+#### `VIEW-28`
+When asked for a record's views, the system shall name any two saved renders of
+one view from the same inputs (version, brief, style, chart templates, and
+visibility) that cite different facts, so a render that broke `VIEW-06` is
+found rather than published.
+
+#### `VIEW-29`
+When a view is saved, the system shall add to the saved copy, out of print, a
+list of every fact it cites with that fact's row, when it was recorded, its
+certainty, and its basis as of the view's version, and show the same for a
+cited element its reader points at, so a reader can see a view's sources
+(`CITE-02`) without the record.
+
 ### `COMM`
 Communication style: how a view reads
 

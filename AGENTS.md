@@ -83,7 +83,9 @@ Verify a change by exercising the CLI against a scratch record outside the repo:
   `views/<name>/v<N>.html`, points the scaffold's PDF block at `v<N>.pdf`
   beside it (which the render prints, so every page and artifact embeds its
   PDF with a download button), and logs its inputs (brief, style, and chart
-  digests included) to `views/renders.jsonl`; `publish` logs where it went, and
+  digests included) to `views/renders.jsonl`, adds a folded Sources list of
+  each cited row, and rebuilds `views/index.html` (`fathom index` rebuilds it
+  alone); `publish` logs where it went, and
   `views` reports what has moved since each render (`views --path <name>`
   prints the latest render's absolute path). `to-pdf.py` refuses a
   stamped view unless given `--record`, and runs the check before printing.

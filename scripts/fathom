@@ -1169,6 +1169,58 @@ def renders(record):
     return read_jsonl(log) if log.exists() else []
 
 
+# What a reader sees when they ask where a fact came from (CITE-02): each cited
+# row's key, type, certainty, when it was recorded, and its basis, as of the
+# view's version. `save` adds it to the saved copy, folded shut and left out of
+# print; hovering a cited element shows the same in its tooltip. It is provenance,
+# not a claim, so it is data-literal and the check doesn't read its digits.
+SOURCES_STYLE = """[data-fathom-sources] { margin: 2rem 0 1rem; font-size: .85rem; }
+[data-fathom-sources] dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+[data-fathom-sources] dt { font-family: ui-monospace, monospace; }
+[data-fathom-sources] dd { margin: 0; }
+[data-fathom-sources] :target { outline: 2px solid #1f6feb; }
+@media print { [data-fathom-sources] { display: none !important; } }
+"""
+SOURCES_SCRIPT = """<script>
+(() => {
+  const rows = JSON.parse(document.getElementById("fathom-sources").textContent);
+  for (const el of document.querySelectorAll("[data-fact]")) {
+    if (el.closest("[data-fathom-sources]")) continue;
+    const said = el.dataset.fact.split(/\\s+/).filter(k => rows[k])
+      .map(k => `${k}: ${rows[k].certainty}, recorded ${rows[k].recorded}. ${rows[k].basis}`);
+    if (said.length && !el.title) el.title = said.join("\\n");
+  }
+})();
+</script>
+"""
+
+
+def sources_block(record, version, cited):
+    facts = record.as_of(version)
+    keys = [k for k in sorted(cited) if k in facts]
+    rows = {k: {f: facts[k].get(f) for f in ("type", "certainty", "recorded", "basis", "seq")} for k in keys}
+    entries = "".join(
+        f'  <dt id="fathom-source-{k}">{html.escape(k)}</dt>\n'
+        f'  <dd>{html.escape(r["type"])}, {html.escape(r["certainty"] or "")}, row v{r["seq"]}, recorded {html.escape(r["recorded"])}: '
+        f'{html.escape(r["basis"] or "")}</dd>\n' for k, r in rows.items())
+    data = json.dumps(rows, ensure_ascii=False).replace("</", "<\\/")
+    return (f'<style>\n{SOURCES_STYLE}</style>\n'
+            f'<details class="fathom-sources" data-fathom-sources data-literal>\n<summary>Sources: where each fact came from</summary>\n'
+            f'<dl>\n{entries}</dl>\n</details>\n'
+            f'<script type="application/json" id="fathom-sources">{data}</script>\n{SOURCES_SCRIPT}')
+
+
+def with_sources(raw, record, version, cited):
+    """The view with its sources appendix, before the footer (or the end of body); a page that has one keeps it."""
+    text = raw.decode()
+    if "data-fathom-sources" in text or "</body>" not in text:
+        return raw  # a Markdown view has no body to add it to
+    block = sources_block(record, version, cited)
+    at = text.find("<footer")
+    at = at if at != -1 else text.rfind("</body>")
+    return (text[:at] + block + text[at:]).encode()
+
+
 def cmd_save(args):
     record = Record(args.record)
     src = Path(args.view)
@@ -1195,7 +1247,8 @@ def cmd_save(args):
     digests = brief_digest(record.chain, brief), style_digest(style), chart_digest(charts)
     log = renders(record)
     folder = record.views / name
-    raw, n = src.read_bytes(), 1
+    parsed = parse_view(src)
+    raw, n = with_sources(src.read_bytes(), record, version, parsed.cited), 1
     embeds_pdf = PDF_PLACEHOLDER.encode() in raw
     while True:
         stem = f"v{version}{'' if n == 1 else f'-{n}'}"
@@ -1230,6 +1283,7 @@ def cmd_save(args):
     print(f"  in {views_dir}")
     if embeds_pdf:
         print(f"  pdf {shown.with_suffix('.pdf')}")
+    print(f"  index {write_index(record)}")
     return 0
 
 
@@ -1281,6 +1335,25 @@ def staleness(record, render):
     return reasons
 
 
+def divergent_renders(record, log, name):
+    """Renders of one view from the same inputs that state different facts (VIEW-06): a render to redo, not a rewording."""
+    groups, out = {}, []
+    for r in log:
+        if r["event"] == "rendered" and r["view"] == name and (record.dir / r["file"]).exists():
+            inputs = (r["version"], r["brief-digest"], r.get("style-digest"), r.get("charts-digest"), r["visibility"])
+            groups.setdefault(inputs, []).append(r)
+    for same in groups.values():
+        first = same[0]
+        cited = parse_view(record.dir / first["file"]).cited
+        for other in same[1:]:
+            theirs = parse_view(record.dir / other["file"]).cited
+            if theirs != cited:
+                only = lambda a, b: ", ".join(sorted(a - b)) or "nothing"
+                out.append(f"{first['file']} and {other['file']} came from the same inputs but cite different facts "
+                           f"(only the first: {only(cited, theirs)}; only the second: {only(theirs, cited)})")
+    return out
+
+
 def cmd_views(args):
     record = Record(args.record)
     log = renders(record)
@@ -1303,7 +1376,92 @@ def cmd_views(args):
             print(f"  published to {p}")
         for why in reasons:
             print(f"  {why}")
+        for why in divergent_renders(record, log, name):
+            print(f"  {why}")
     print(f"{len(names)} views, {stale} stale; record at v{record.version}; in {record.views.resolve()}")
+    return 0
+
+
+INDEX_STYLE = """:root { color-scheme: light dark; --line: #8886; --muted: #888; --stale: #b35900; --ok: #1a7f37; }
+body { margin: 0 auto; max-width: 72rem; padding: 2rem 1.5rem; font: 15px/1.5 system-ui, sans-serif; }
+h1 { margin: 0 0 .25rem; font-size: 1.5rem; }
+.sub { margin: 0 0 1.5rem; color: var(--muted); }
+.views { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.25rem; }
+.view { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+.thumb { position: relative; display: block; height: 13rem; overflow: hidden; border-bottom: 1px solid var(--line); background: #fff; }
+.thumb iframe { position: absolute; top: 0; left: 0; width: 300%; height: 300%; border: 0; transform: scale(calc(1 / 3));
+  transform-origin: 0 0; pointer-events: none; }
+.about { padding: .75rem 1rem 1rem; display: grid; gap: .35rem; }
+.about h2 { margin: 0; font-size: 1.05rem; }
+.about h2 a { color: inherit; }
+.meta { margin: 0; color: var(--muted); font-size: .85rem; }
+.state { font-weight: 600; font-size: .85rem; }
+.state.current { color: var(--ok); }
+.state.stale { color: var(--stale); }
+ul { margin: 0; padding-left: 1.1rem; font-size: .85rem; }
+.renders { font-size: .85rem; }
+"""
+
+
+def write_index(record):
+    """views/index.html: each view's latest render as a thumbnail, with what it was rendered from and whether it is stale."""
+    log = renders(record)
+    names = list(dict.fromkeys(r["view"] for r in log if r["event"] == "rendered"))
+    esc = html.escape
+    cards = []
+    for name in names:
+        latest = latest_render(log, name)
+        reasons = staleness(record, latest)
+        rel = Path(latest["file"]).relative_to("views").as_posix()
+        published = list(dict.fromkeys(p["to"] for p in log if p["event"] == "published" and p["view"] == name))
+        links = []
+        for r in (r for r in log if r["event"] == "rendered" and r["view"] == name):
+            f = Path(r["file"])
+            pdf = record.dir / f.with_suffix(".pdf")
+            here = f.relative_to("views").as_posix()
+            links.append(f'<a href="{esc(here)}">{esc(f.stem)}</a>'
+                         + (f' (<a href="{esc(Path(here).with_suffix(".pdf").as_posix())}">pdf</a>)' if pdf.exists() else ""))
+        state = (f'<span class="state stale">stale</span><ul>{"".join(f"<li>{esc(w)}</li>" for w in reasons)}</ul>'
+                 if reasons else '<span class="state current">current</span>')
+        sent = f'<p class="meta">published to {", ".join(esc(p) for p in published)}</p>' if published else ""
+        cards.append(f"""<article class="view">
+  <a class="thumb" href="{esc(rel)}" aria-label="Open {esc(name)}"><iframe src="{esc(rel)}" loading="lazy" tabindex="-1" title="{esc(name)} preview"></iframe></a>
+  <div class="about">
+    <h2><a href="{esc(rel)}">{esc(name)}</a></h2>
+    <p class="meta">for {esc(latest['brief'])} · rendered at v{latest['version']} · {esc(latest['visibility'])} · {esc(latest.get('style') or 'no named style')} · {esc(latest['at'][:10])}</p>
+    {state}
+    {sent}
+    <p class="renders">renders: {" · ".join(links)}</p>
+  </div>
+</article>""")
+    title = record.meta().get("title") or record.dir.name
+    body = "\n".join(cards) or "<p>No saved views yet.</p>"
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)}: views</title>
+<style>
+{INDEX_STYLE}</style>
+</head>
+<body>
+<h1>{esc(title)}: views</h1>
+<p class="sub">Each view's latest render, against the record at v{record.version}, as of {now()[:16].replace("T", " ")} UTC. Rebuilt by <code>fathom save</code> and <code>fathom index</code>.</p>
+<section class="views">
+{body}
+</section>
+</body>
+</html>
+"""
+    record.views.mkdir(parents=True, exist_ok=True)
+    out = record.views / "index.html"
+    out.write_text(page)
+    return out.resolve()
+
+
+def cmd_index(args):
+    print(write_index(Record(args.record)))
     return 0
 
 
@@ -1531,6 +1689,10 @@ def build_parser():
     s.add_argument("--to", required=True, help="where it went: a URL, a channel, a list")
     s.add_argument("--file", help="a saved render other than the view's latest, as views/<name>/v<N>.html")
     s.set_defaults(func=cmd_publish)
+
+    s = sub.add_parser("index", help="write views/index.html: each view's latest render as a thumbnail, and whether it is stale")
+    s.add_argument("record")
+    s.set_defaults(func=cmd_index)
 
     s = sub.add_parser("compact", help="what a compaction pass can find mechanically: duplicates, superseded facts, contradictions, and a stale lede")
     s.add_argument("dir")

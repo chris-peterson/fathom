@@ -247,7 +247,17 @@ fathom publish <view name> --record <dir> --to <url, channel, or list>
 To find what needs rendering again, `fathom views <dir>` lists each view's
 latest render and what has moved since: the cited facts that changed, and
 whether its brief or style did. Render a stale view again rather than editing
-it.
+it. It also names two renders of one view from the same inputs that cite
+different facts: one of them left a fact out or took one in, so vet both
+against the brief and keep the right one.
+
+`save` keeps `views/index.html` beside the saved views: a thumbnail of each
+view's latest render with its audience, version, visibility, staleness, and
+where it went, linking every render and its PDF. `fathom index <dir>` rebuilds
+it, after facts move, without saving a view. Each saved copy also carries a
+folded **Sources** list, left out of print, giving each cited fact's row,
+certainty, when it was recorded, and basis; pointing at a cited element shows
+the same.
 
 A view published once and later edited by hand has drifted from the record.
 When the user brings back an edited view, compare it with what was rendered, and

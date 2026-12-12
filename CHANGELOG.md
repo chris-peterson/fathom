@@ -4,6 +4,9 @@
 
 ### Added
 
+- **An index of a record's views.** `fathom save` keeps `views/index.html` beside the saved views: a thumbnail of each view's latest render with its audience, the record version it was rendered at, its visibility, whether it is stale and why, and where it was published, linking every render and its PDF. `fathom index <record>` rebuilds it after facts move.
+- **A saved view shows its sources.** Each saved copy carries a folded **Sources** list, left out of print, with each cited fact's row, certainty, when it was recorded, and its basis as of the view's version; pointing at a cited element shows the same.
+- **`fathom views` names renders that disagree.** Two saved renders of one view from the same inputs that cite different facts are named with the facts only one of them cites.
 - **An `estimated` certainty for projections.** A number worked forward from recorded facts under a stated assumption (`172 MRs × $0.39 = $67/month`), or an outcome expected but not yet seen, is now `estimated` rather than `inferred`, so a view's badge can say what it is and `fathom check` and `save` name estimated facts on their own line. Arithmetic with no assumption (a ratio of two measured rows) keeps the weakest certainty of its inputs. Existing records stay valid; correcting an `inferred` row to `estimated` is a new row, so views citing it report stale until rendered again.
 - **A flowing dot says what it is.** In a `flow-dots` chart, pointing at a moving dot stops it, rings it, and names its row: series, the nodes on its path, status, and weight. The catch radius is wide enough to take a moving dot.
 - **Rows that count but don't move.** Mark a `flow-dots` row `data-fd-still` and it keeps its weight in every ring, bar, and total, but sends no dots and its links fade, so the motion on the chart is only what is moving now.
