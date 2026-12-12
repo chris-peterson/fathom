@@ -1,6 +1,6 @@
 ---
 name: slack
-description: This skill should be used when the user wants something from the session shared in Slack, such as "/fathom:slack", "copy to Slack", "post this in Slack", "write this up for the channel", "copy the transcript for Slack", "summarize this for the team", "post the status view in #incidents", or "explain this in Slack for a non-technical audience". Rewrites the last reply (or the transcript, a paste, a fathom view, or what the arguments name) for Slack's composer, withholds what the channel's readers may not see, converts it to Slack markup, and copies it to the clipboard.
+description: This skill should be used when the user wants something from the session shared in Slack, such as "/fathom:slack", "copy to Slack", "post this in Slack", "write this up for the channel", "copy the transcript for Slack", "summarize this for the team", "post the status view to the incident channel", or "explain this in Slack for a non-technical audience". Rewrites the last reply (or the transcript, a paste, a fathom view, or what the arguments name) for Slack's composer, withholds what the channel's readers may not see, converts it to Slack markup, and copies it to the clipboard.
 argument-hint: "[what to share]"
 background: false
 ---
