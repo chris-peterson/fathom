@@ -71,7 +71,9 @@ from pathlib import Path
 import yaml
 
 PLUGIN_ROOT = Path(os.environ.get("CLAUDE_PLUGIN_ROOT") or Path(__file__).resolve().parent.parent)
-CERTAINTY = ("measured", "observed", "inferred")
+# How a fact is known. `estimated` is a projection: arithmetic on recorded facts under a stated
+# assumption, or an expected outcome; `inferred` is reasoning back from timing or a pattern.
+CERTAINTY = ("measured", "observed", "estimated", "inferred")
 VISIBILITY = ("public", "internal", "private")
 KEY = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)?$")  # a bare record name: <name> or <route>/<tack>
@@ -723,7 +725,8 @@ def check(view_path, record, warned=None):
     # say how the cited facts are known: the reader of this line judges the rest.
     known = {c: sorted(k for k in parser.cited & set(facts) if facts[k].get("certainty") == c) for c in CERTAINTY}
     tally = ", ".join(f"{len(known[c])} {c}" for c in CERTAINTY)
-    print(f"  cited facts are known as: {tally}" + (f"; inferred: {', '.join(known['inferred'])}" if known["inferred"] else ""))
+    named = "".join(f"; {c}: {', '.join(known[c])}" for c in ("estimated", "inferred") if known[c])
+    print(f"  cited facts are known as: {tally}{named}")
     into = inbound(facts)
     for rel in ("contradicted by", "superseded by"):
         hit = [f"{k} ({', '.join(into[k][rel])})" for k in sorted(parser.cited & set(facts)) if into.get(k, {}).get(rel)]

@@ -43,7 +43,7 @@ evidence order, so its report cites the primary datum and not a summary.
 
 Give the verdict and its certainty separately, as the guide's "Ruling on a
 claim" section sets out: TRUE, FALSE, PARTLY TRUE, or UNDETERMINED, at
-`measured`, `observed`, or `inferred` certainty (High, Medium, or Low
+`measured`, `observed`, `estimated`, or `inferred` certainty (High, Medium, or Low
 confidence). Rule on the claim as it was stated.
 
 ## 4. Report
@@ -58,7 +58,7 @@ checked:
 
 <What is actually true, in one or two sentences.>
 
-**Certainty:** <measured | observed | inferred> (<High | Medium | Low>): <what settled it, in a clause>
+**Certainty:** <measured | observed | estimated | inferred> (<High | Medium | Low>): <what settled it, in a clause>
 
 ### Evidence
 

@@ -39,7 +39,7 @@ Omit a section the record holds nothing for.
 - **Bold the rows that explain the outcome.** Group rows under phase headings
   when the events carry a `phase`, and give each phase a color with a legend.
 - A `gap` is its own row: "no data from `<subject>`, `<start>`–`<end>`".
-- Tag a row resting on an `inferred` fact, and give its basis in the Source cell.
+- Tag a row resting on an `inferred` or `estimated` fact with its certainty, and give its basis in the Source cell.
 - The Source cell links the record itself (the audit event, the log search
   scoped to the minute), never the name of its category.
 - Put the identifier map (the `entity` facts' `ids`) in a note above the table.
@@ -51,6 +51,7 @@ Omit a section the record holds nothing for.
 
 Certainty says how the claim is known, not how plausible it is. An `inferred`
 claim on the causal chain is the first one to confirm; give its `confirm-by`.
+An `estimated` figure is a projection: give its inputs and its assumption.
 
 Follow the timeline with **What the timeline establishes** and **Open
 questions**, kept apart so inference doesn't read as fact.

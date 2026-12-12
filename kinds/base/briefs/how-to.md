@@ -26,8 +26,8 @@ style unless the user names another.
    reader runs goes in a code block, copied from the record exactly.
    - Group steps into **parts** when they must all happen in order, and into
      **methods** when the reader picks one (a fresh install or an upgrade).
-   - A step that rests on an `inferred` fact carries a warning saying it is
-     unconfirmed and what would confirm it.
+   - A step that rests on an `inferred` or `estimated` fact carries a warning
+     saying it is unconfirmed (or a projection) and what would confirm it.
    - Put a warning before the step it applies to, never after.
 4. **How you know it worked.** The check that proves the procedure succeeded,
    as the last step.

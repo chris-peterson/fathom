@@ -39,7 +39,7 @@ sourcing, is in [Principles](/principles).
 
 1. **Record.** `/fathom:record` turns evidence you drop into the session (a log
    export, a chat transcript, an audit trail) into facts. Each fact carries how
-   it is known (measured, observed, or inferred) and what it rests on. A fact
+   it is known (measured, observed, estimated, or inferred) and what it rests on. A fact
    that changes gets a new row; the old one stays.
 2. **Keep the lede.** As facts land, `/fathom:record` decides whether they move
    the bottom line, and when they do, revises the lede out loud: the old

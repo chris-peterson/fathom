@@ -29,7 +29,8 @@ below its category's heading, so every requirement has a linkable anchor
   can extend another.
 - **version**: a point in the record's history. Reading the record *as of* a
   version gives, for each fact, the latest row recorded at or before it.
-- **certainty**: how a fact is known: measured, observed, or inferred.
+- **certainty**: how a fact is known: measured, observed, estimated (a
+  projection from recorded facts under a stated assumption), or inferred.
 - **visibility**: who may see something, in the levels a GitLab project uses:
   public (anyone), internal (anyone in the organization), or private (the
   people on the work). A fact's visibility is who can see its source; a view's
@@ -537,7 +538,8 @@ stamped with.
 
 #### `CHECK-06`
 When a view is checked, the system shall report how the facts it cites are
-known (measured, observed, inferred) and name the inferred ones, since a passing
+known (measured, observed, estimated, inferred) and name the estimated and
+inferred ones, since a passing
 check shows the view matches the record, not that the record is right.
 
 #### `CHECK-07`
@@ -686,7 +688,7 @@ its key.
 #### `PROOF-04`
 The system shall use one method to record a fact's certainty, vet a fact before
 rendering it, and rule on a claim, so the three mean the same thing by
-`measured`, `observed`, and `inferred`.
+`measured`, `observed`, `estimated`, and `inferred`.
 
 ### `REWRITE`
 Rewriting a reply the reader couldn't read

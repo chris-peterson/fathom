@@ -4,6 +4,7 @@
 
 ### Added
 
+- **An `estimated` certainty for projections.** A number worked forward from recorded facts under a stated assumption (`172 MRs × $0.39 = $67/month`), or an outcome expected but not yet seen, is now `estimated` rather than `inferred`, so a view's badge can say what it is and `fathom check` and `save` name estimated facts on their own line. Arithmetic with no assumption (a ratio of two measured rows) keeps the weakest certainty of its inputs. Existing records stay valid; correcting an `inferred` row to `estimated` is a new row, so views citing it report stale until rendered again.
 - **A flowing dot says what it is.** In a `flow-dots` chart, pointing at a moving dot stops it, rings it, and names its row: series, the nodes on its path, status, and weight. The catch radius is wide enough to take a moving dot.
 - **Rows that count but don't move.** Mark a `flow-dots` row `data-fd-still` and it keeps its weight in every ring, bar, and total, but sends no dots and its links fade, so the motion on the chart is only what is moving now.
 - **Series in the host's own colors.** A `flow-dots` series cell can carry `data-fd-color` (any CSS color, `light-dark()` included), so a team palette its readers already know carries into the chart, past the five reference colors.
