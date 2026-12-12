@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- **A brief must name its `verbosity`.** A team's own brief without it is now refused like one missing any other front-matter field; add a `verbosity:` line to each, in words rather than a unit: how long or deep the view runs (`verbosity: one page`, `verbosity: one screen per section`). Every shipped brief already has one.
+
 ### Added
 
 - **`/fathom:email` sends the last reply or a view as an email.** The subject is the bottom line, the body is judged against who receives it, and it lands on the clipboard as rich text a mail client renders, or plain text with each link spelled out (`--style plain`).
@@ -24,7 +28,6 @@
 - **A row without a visibility takes the one before it in the same addition**, not only from rows already recorded.
 - **Reclassifying a cited fact no longer makes a view stale.** `fathom views` compares what each cited fact says, as the lede's staleness already did.
 - **`fathom save` and `views --path` print absolute paths** wherever the record is, so the path opens from any terminal.
-- **A brief must name its `verbosity`**, which every shipped brief already did; one without it is refused like one missing any other field.
 - **`fathom metrics` reports each hook on its own line**, `pre-compact` included.
 - **`to-pdf.py` checks a stamped view passed as a URL**, `file://` or `https://`, where it used to print any URL unchecked.
 - **`/fathom:slack` lists paste as Slack lists.** Every list marker (`-`, `+`, `*`) now comes out as `* `, which the composer turns into a real list, where a literal `•` only looked like one: it didn't indent, wrap, or continue when edited.
