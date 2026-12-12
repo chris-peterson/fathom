@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- **`/fathom:slack` lists paste as Slack lists.** Every list marker (`-`, `+`, `*`) now comes out as `* `, which the composer turns into a real list, where a literal `•` only looked like one: it didn't indent, wrap, or continue when edited.
 - **`flow-dots` dots paint on pages themed with `light-dark()`.** The chart read its colors as declared text, which a canvas can't paint when a host's tokens are `light-dark()` or `color-mix()`; it now resolves each the way the browser does, in the current scheme.
 
 ## 0.4.0

@@ -132,7 +132,7 @@ so one that slips through is corrected rather than refused.
 Write the draft in ordinary markdown to a file in the scratchpad, and pass it to
 the bundled script. It converts the syntax Slack spells differently (`**bold**`
 to `*bold*`, `*italic*` to `_italic_`, `~~strike~~` to `~strike~`, headings,
-bullets, legacy links), strips fence language hints and quoted prompt markers,
+every list marker to the `* ` the composer turns into a real list, legacy links), strips fence language hints and quoted prompt markers,
 and copies the result with `pbcopy`:
 
 ```bash

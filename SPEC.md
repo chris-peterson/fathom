@@ -755,6 +755,11 @@ on a paste, and rewrite any link written in a form only the engine's API
 accepts before copying (in Slack, `[text](url)` is kept, and `<url|text>` or
 `<url>` is rewritten).
 
+#### `CHAT-09`
+The system shall write each list item in the form the chat engine's composer
+turns into a list on a paste, whichever list marker the draft used, so a pasted
+list indents, wraps, and continues as a list (in Slack, `* `).
+
 ### `DRIFT`
 Views edited by hand
 

@@ -7,7 +7,8 @@
 Usage: to-slack.py [--no-copy] < draft.md
 
 Rewrites the syntax Slack renders differently (bold, italic, strikethrough,
-headings, bullets, the API-only `<url|text>` and `<url>` link forms, which the
+headings, every list marker (`-`, `+`, `*`) to the `* ` the composer turns
+into a real list, the API-only `<url|text>` and `<url>` link forms, which the
 composer breaks on a paste), drops a terminal prompt marker
 (`❯`, `›`, `$`, `%`) from the start of a block quote, and leaves code spans and
 fenced blocks untouched.
@@ -59,11 +60,15 @@ def convert_prose(line):
     heading = re.match(r"^#{1,6}\s+(.*?)\s*#*\s*$", line)
     if heading:
         line = f"\x01{heading.group(1)}\x01"
-    line = re.sub(r"^(\s*)[-*+]\s+", r"\1• ", line)
+    bullet = re.match(r"^(\s*)[-*+]\s+", line)
+    if bullet:  # held aside, so the marker isn't read as the start of italic
+        line = line[bullet.end():]
     line = re.sub(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1", "\x01\\2\x01", line)
     line = re.sub(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])", r"_\1_", line)
     line = re.sub(r"~~(?=\S)(.+?)(?<=\S)~~", r"~\1~", line)
     line = re.sub("\x01+", "*", line)
+    if bullet:
+        line = f"{bullet.group(1)}* {line}"
     return re.sub(r"\x00(\d+)\x00", lambda m: spans[int(m.group(1))], line)
 
 
