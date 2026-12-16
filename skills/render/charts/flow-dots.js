@@ -66,8 +66,12 @@
         if (series && cells[at("series")].dataset.fdColor && !seriesColor[series]) seriesColor[series] = cells[at("series")].dataset.fdColor;
         const path = columns.map(c => text(cells[c.j]));
         // A still row is drawn and counted but sends no dots: nothing is moving through it now.
+        // A replayed row sets out at its data-fd-start (when the work was opened, say) and is delivered at
+        // its data-fd-when.
+        const when = tr.dataset.fdWhen ? Date.parse(tr.dataset.fdWhen) : NaN;
+        const start = tr.dataset.fdStart ? Date.parse(tr.dataset.fdStart) : NaN;
         return { series, path, n: num(text(cells[at("weight")])), status: status || statuses[statuses.length - 1], still: tr.hasAttribute("data-fd-still"),
-                 id: tr.dataset.id || [series, path[path.length - 1]].join("|") };
+                 when, start, id: tr.dataset.id || [series, path[path.length - 1]].join("|") };
       });
       return { i, sec, table, rows, name: text(sec.querySelector(".fd-name")) || `Stage ${i + 1}`,
                when: text(sec.querySelector(".fd-when")), notes: notesIn(sec) };
@@ -78,7 +82,17 @@
       const k = columns.indexOf(c);
       c.slots = [...new Set(stages.flatMap(s => s.rows.map(r => r.path[k])))];
     }
-    return { statuses, stages, series, seriesColor, seriesTitle, columns, weightUnit, weightOne, notes: notesIn(fig) };
+    // A <script type="application/json" class="fd-node-colors"> maps node names to colors: a CSS color, or
+    // {"color": …, "label": false} to fill the node but leave its name in the text color.
+    let nodeColor = {};
+    try { nodeColor = JSON.parse(fig.querySelector("script.fd-node-colors")?.textContent || "{}"); } catch { console.warn("flow-dots: fd-node-colors is not JSON"); }
+    // data-fd-replay="<seconds>" plays the rows through time, the whole span in that many seconds.
+    const replay = Number(fig.dataset.fdReplay) || 0;
+    // data-fd-color-by="target" colors each link, and each dot along it, by the node it flows into.
+    const colorBy = fig.dataset.fdColorBy || "";
+    // data-fd-fill="ends" keeps a replay's fill on the first and last columns only.
+    const fillEnds = fig.dataset.fdFill === "ends";
+    return { statuses, stages, series, seriesColor, seriesTitle, columns, weightUnit, weightOne, nodeColor, replay, colorBy, fillEnds, notes: notesIn(fig) };
   }
 
   function mount(fig) {
@@ -241,7 +255,7 @@
       const paths = rows.filter(r => r.n > 0).map(r => {
         const nodes = r.path.map((k, c) => cols[c].get(k));
         const segs = nodes.slice(1).map((b, c) => {
-          const a = nodes[c], k = `${c}|${a.key}|${b.key}|${r.series}`;
+          const a = nodes[c], k = `${c}|${a.key}|${b.key}|${D.colorBy === "target" ? "" : r.series}`;
           const e = edges.get(k) || { a, b, series: r.series, n: 0, moving: false }; e.n += r.n; e.moving ||= !r.still; edges.set(k, e); return e;
         });
         return { row: r, nodes, segs };
@@ -309,12 +323,35 @@
       svg.textContent = "";
       D.columns.forEach((c, k) => { const t = el("text", { x: X[k], y: 14, class: "fd-col", "text-anchor": k === 0 ? "end" : k === K - 1 ? "start" : "middle" }, svg); t.textContent = c.title; });
       if (!layout.paths.length) { const t = el("text", { x: W / 2, y: layout.H / 2, "text-anchor": "middle", class: "fd-count" }, svg); t.textContent = "Nothing selected"; }
+      if (D.replay) {
+        const timed = layout.paths.filter(p => !p.row.still && !Number.isNaN(p.row.when));
+        // The span runs from the first delivery to the last; work opened before it sets out at its start.
+        replay.t0 = Math.min(...timed.map(p => p.row.when)); replay.t1 = Math.max(...timed.map(p => p.row.when));
+        const from = p => Math.max(replay.t0, Number.isNaN(p.row.start) ? p.row.when : Math.min(p.row.start, p.row.when));
+        replay.timed = timed.map(p => ({ p, from: from(p), to: p.row.when })).sort((a, b) => a.from - b.from);
+        replay.at = 0; replay.next = 0; replay.hold = 0; replay.arrived = new Map();
+        // The replay's date: as the first column drains, it says when the work set out. It is placed once
+        // the nodes are (below).
+        replay.clock = null; replay.day = "";
+        if (timed.length && !reduceMotion.matches) {
+          replay.clock = el("text", { class: "fd-clock", "aria-hidden": "true" }, svg);
+          tick(replay.t0);
+        }
+      }
+      for (const n of layout.nodes) { const spec = D.nodeColor[n.key]; n.c0 = spec ? resolve(spec.color || spec) : null; }
+      const edgeColor = e => (D.colorBy === "target" && e.b.c0) || colors.series[e.series];
       const eg = el("g", {}, svg);
+      // The date sits under a first column of one node, the chart's source; with several, under the column.
+      if (replay.clock) {
+        const one = layout.cols[0].size === 1 && [...layout.cols[0].values()][0];
+        const at = one ? { x: one.x, y: one.y + 26, a: "middle" } : { x: X[0] - 15, y: layout.H - 3, a: "end" };
+        for (const [k, v] of [["x", at.x], ["y", at.y], ["text-anchor", at.a]]) replay.clock.setAttribute(k, v);
+      }
       const widest = Math.max(1, ...layout.edges.map(e => e.n));
       for (const e of layout.edges) {
         e.c = curve(e.a, e.b);
         e.el = el("path", { class: e.moving ? "fd-edge" : "fd-edge still", d: `M${e.c[0]},${e.c[1]} C${e.c[2]},${e.c[3]} ${e.c[4]},${e.c[5]} ${e.c[6]},${e.c[7]}`,
-          stroke: colors.series[e.series], "stroke-width": 1 + 9 * Math.sqrt(e.n / widest) }, eg);
+          stroke: edgeColor(e), "stroke-width": 1 + 9 * Math.sqrt(e.n / widest) }, eg);
       }
       // A node the previous stage didn't have is new: a filled halo marks it, so what a step adds stands out.
       const prev = i ? build(D.stages[i - 1]) : null;
@@ -332,15 +369,30 @@
         el("circle", { cx: n.x, cy: n.y, r: r + 2, class: "fd-hole" }, g);
         if (n.total) ring(g, n, r);
         else { g.classList.add("idle"); el("circle", { cx: n.x, cy: n.y, r, class: "fd-idle" }, g); }
-        if (n.col === 0 && n.series.size === 1 && D.series.length > 1) el("circle", { cx: n.x, cy: n.y, r: 3, fill: colors.series[[...n.series][0]] }, g);
-        const count = n.total ? unit(n.total) : "idle";
+        const nc = n.c0, spec = D.nodeColor[n.key];
+        const fill = nc ? el("circle", { cx: n.x, cy: n.y, r: r - 1.6, fill: nc }, g) : null;
+        if (!nc && n.col === 0 && n.series.size === 1 && D.series.length > 1) el("circle", { cx: n.x, cy: n.y, r: 3, fill: colors.series[[...n.series][0]] }, g);
+        // In a replay a node past the first column starts faint and fills like a glass, to the share of
+        // its weight that has reached it; a first-column node starts full and drains as its dots leave.
+        // The level moves only when a dot arrives or leaves.
+        n.pie = null;
+        if (D.replay && !reduceMotion.matches && !(D.fillEnds && middle(n.col))) {
+          if (fill) fill.style.opacity = "0.22";
+          const pc = nc || (n.series.size === 1 ? colors.series[[...n.series][0]] : resolve("var(--fd-ink)"));
+          liquid(g, n, pc, r - 1.6);
+          pie(n);
+        }
         if (mid) {
-          el("text", { x: n.x, y: n.y - 14, "text-anchor": "middle" }, g).textContent = n.key;
-          el("text", { x: n.x, y: n.y + 24, "text-anchor": "middle", class: "fd-count" }, g).textContent = count;
+          // Name and count on one line above the node, so a dense middle column doesn't run one node's
+          // count into the next node's name.
+          const t = el("text", { x: n.x, y: n.y - 13, "text-anchor": "middle" }, g); t.textContent = n.key;
+          if (nc && spec.label !== false) { t.style.fill = nc; t.style.fontWeight = "650"; }
+          el("tspan", { class: "fd-count", dx: 6 }, t).textContent = n.total ? fmt(n.total) : "idle";
         } else {
           const right = n.col === K - 1;
           const t = el("text", { x: right ? n.x + 13 : n.x - 15, y: n.y + 4, "text-anchor": right ? "start" : "end" }, g);
           t.textContent = n.key;
+          if (nc && spec.label !== false) { t.style.fill = nc; t.style.fontWeight = "650"; }
           el("tspan", { class: "fd-count", dx: 6 }, t).textContent = n.total ? fmt(n.total) : "idle";
           if (gain.get(n)) el("tspan", { class: "fd-gain", dx: 6 }, t).textContent = `›${fmt(gain.get(n))}`;
         }
@@ -427,10 +479,65 @@
     const dots = [];
     let last = performance.now(), carry = 0, onScreen = true;
     new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }).observe(fig);
+    // A replay's clock: seconds into the loop, the next row to send, and what each node has seen.
+    const replay = { timed: [], at: 0, next: 0, hold: 0, arrived: new Map(), clock: null, day: "" };
+    // A dot's trip grows with the log of how long its work was open: on the replay's own clock most
+    // changes (open a day or so) would flash across in a frame, so a quick one takes about two seconds
+    // and one open for months about nine, and the spread still reads.
+    const PAUSE = 1.5, DAY = 864e5, trip = ms => 1.6 + 1.1 * Math.log2(1 + Math.max(0, ms) / DAY);
+    // A node's liquid: a wave clipped to the node, whose surface sits just under the node when empty and
+    // just over it when full. The level is a transform the stylesheet eases; the wave drifts in CSS, so
+    // nothing runs per frame for it.
+    let clips = 0;
+    const clipId = `fd-clip-${Math.random().toString(36).slice(2, 8)}`;
+    function liquid(g, n, color, R) {
+      const id = `${clipId}-${clips++}`, L = R * 1.6, A = Math.max(0.6, R * 0.14), y0 = n.y + R + A;
+      el("circle", { cx: n.x, cy: n.y, r: R }, el("clipPath", { id }, g));
+      const level = el("g", { class: "fd-level" }, el("g", { "clip-path": `url(#${id})` }, g));
+      const x0 = n.x - R - 2 * L;
+      let d = `M ${x0} ${y0}`;
+      for (let x = x0; x < n.x + R + L; x += L) d += ` q ${L / 4} ${-A} ${L / 2} 0 t ${L / 2} 0`;
+      d += ` V ${y0 + 2 * R + 2 * A} H ${x0} Z`;
+      el("path", { class: "fd-wave", d, fill: color, style: `--fd-wl: ${L.toFixed(2)}px` }, level);
+      n.pie = level; n.pieH = 2 * R + 2 * A;
+    }
+    function pie(n) {
+      if (!n.pie) return;
+      const got = Math.min(1, (replay.arrived.get(n) || 0) / (n.total || 1));
+      const f = n.col === 0 ? 1 - got : got;
+      n.pie.style.transform = `translateY(${(-f * n.pieH).toFixed(2)}px)`;
+    }
+    // The date under the first column, rewritten only when the day changes, not on every frame.
+    const DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    function tick(time) {
+      if (!replay.clock) return;
+      const day = DATE.format(time);
+      if (day !== replay.day) replay.clock.textContent = replay.day = day;
+    }
+    function reach(n, w) { replay.arrived.set(n, (replay.arrived.get(n) || 0) + w); pie(n); }
+    function replayStep(dt) {
+      if (!replay.timed.length) return;
+      replay.at += dt;
+      // Once the span has played and its last dot has landed, hold the full nodes a moment, then start over.
+      if (replay.at > D.replay && !dots.length && (replay.hold += dt) > PAUSE) {
+        replay.at = 0; replay.next = 0; replay.hold = 0; replay.arrived.clear();
+        for (const n of layout.nodes) pie(n);
+      }
+      const span = Math.max(1, replay.t1 - replay.t0);
+      const time = replay.t0 + Math.min(1, replay.at / D.replay) * span;
+      tick(time);
+      while (replay.next < replay.timed.length && replay.timed[replay.next].from <= time) {
+        const { p, from, to } = replay.timed[replay.next++];
+        reach(p.nodes[0], p.row.n);
+        if (dots.length < MAX_DOTS) dots.push({ p, t: 0, hit: 0, speed: (K - 1) / trip(to - from), j: (Math.random() - 0.5) * 3 });
+      }
+    }
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (onScreen && layout && !document.hidden) {
         if (!reduceMotion.matches) {
+          if (D.replay) { if (!heldDot) replayStep(dt); }
+          else {
           const pool = (state.focus ? layout.paths.filter(p => touches(p, state.focus)) : layout.paths).filter(p => !p.row.still);
           const sum = pool.reduce((s, p) => s + p.row.n, 0);
           carry += dt * Math.min(140, 18 + pool.length * 4);
@@ -441,7 +548,12 @@
             dots.push({ p, t: 0, speed: 0.42 + Math.random() * 0.14, j: (Math.random() - 0.5) * 3 });
           }
           if (!sum) carry = 0;
-          for (const d of dots) if (d !== heldDot) d.t += dt * d.speed;
+          }
+          for (const d of dots) if (d !== heldDot) {
+            d.t += dt * d.speed;
+            // A replayed dot counts toward each node as it reaches it.
+            if (D.replay) for (const at = Math.min(Math.floor(d.t), K - 1); d.hit < at;) reach(d.p.nodes[++d.hit], d.p.row.n);
+          }
           for (let k = dots.length - 1; k >= 0; k--) if (dots[k].t >= K - 1 && dots[k] !== heldDot) dots.splice(k, 1);
         } else dots.length = 0;
         ctx.clearRect(0, 0, W, layout.H);
@@ -449,7 +561,8 @@
         for (const d of dots) {
           if (state.focus && !touches(d.p, state.focus)) continue;
           const s = Math.floor(d.t), [x, y] = bez(d.p.segs[s].c, d.t - s);
-          ctx.fillStyle = dotsBy === "status" ? colors.status[d.p.row.status.key] : colors.series[d.p.row.series];
+          ctx.fillStyle = (D.colorBy === "target" && d.p.nodes[Math.min(s, d.p.segs.length - 1) + 1].c0)
+            || (dotsBy === "status" ? colors.status[d.p.row.status.key] : colors.series[d.p.row.series]);
           ctx.beginPath(); ctx.arc(x, y + d.j, d === heldDot ? 4 : 2.4, 0, Math.PI * 2); ctx.fill();
         }
         if (heldDot && dots.includes(heldDot)) {

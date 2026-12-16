@@ -94,6 +94,10 @@ numbers; a row's text (a version, a count) must be digits that fact holds.
 | `data-fd-still` on a row | Drawn and counted, but sends no dots, and its links fade: nothing is moving through it now (a deployment on a build older than the window the view cares about). Weight still counts toward every ring, bar, and total |
 | `data-fd-color` on a series cell | The host's own color for that series (a team or product palette), any CSS color, `var()` and `light-dark()` included. The first cell that names one wins. Without it, series take the reference order, which runs out after five |
 | `.fd-notes` | Hover notes per node; a stage's own notes override the figure's |
+| `script.fd-node-colors` | A JSON object in the figure mapping node names to colors (any CSS color, `light-dark()` included). The node fills with it and its name takes it; `{"color": …, "label": false}` fills the node but leaves the name in the text color, for a grey "mixed" node that shouldn't read as disabled |
+| `data-fd-color-by="target"` on the figure | Each link, and each dot along it, takes the color of the node it flows into, in place of the row's series. Everything into a hub shares the hub's color, then fans out in its destinations' colors, so a dot changes color once, at the hub, rather than wearing a series color unrelated to either end |
+| `data-fd-replay="<seconds>"` on the figure | Replays the rows through time instead of sending dots at random; see **Replay** below. Rows carry `data-fd-when` (an ISO time: when it was delivered) and optionally `data-fd-start` (when it was opened) |
+| `data-fd-fill="ends"` on the figure | In a replay, fill only the first and last columns, for a hub in the middle that everything passes through and nothing stays in (one reviewer between teams and repos) |
 
 ## What the reader gets
 
@@ -124,6 +128,36 @@ Built by the script, no markup needed:
   step's only.
 - Dark mode, reduced motion (no dots; links and rings stay), and print (no dots,
   no controls).
+
+## Replay
+
+By default dots set out at random, weighted by each row's weight, so density is
+volume but clumps mean nothing. When each row is a dated event (a merge request,
+a deploy, a review), `data-fd-replay="20"` plays the year through in 20 seconds
+instead, so a burst on the chart is a burst in the work:
+
+- **A dot sets out when its work began.** It leaves at the row's `data-fd-start`
+  (or its `data-fd-when` without one), and the span runs from the first
+  delivery to the last.
+- **Its trip says how long it was open.** On the replay's own clock most work
+  (open a day or so) would flash across in a frame, so the trip grows with the
+  log of the time open: about two seconds for a same-day change, about nine for
+  one open for months.
+- **Nodes keep score.** Every node past the first starts faint and fills like
+  a glass, its level rising with the share of its weight that has reached it; a
+  first-column node starts full and drains as its dots leave. A date says how far
+  through the span the replay is, under the first column's node when it has one
+  (the chart's source), else at the column's foot. When the span
+  has played and the last dot has landed, the full chart holds a moment, then
+  everything resets together.
+- Holding a dot pauses the clock; reduced motion shows the static chart, nodes
+  full.
+
+```html
+<figure class="flowdots" data-fd-replay="20" data-fd-color-by="target">
+  …
+  <tr data-fact="mr-412" data-fd-start="2026-03-02T17:04:00Z" data-fd-when="2026-03-04T21:40:00Z">…</tr>
+```
 
 ## Design rules
 
@@ -158,3 +192,7 @@ time:
 8. **Counts are arithmetic over the table.** The node totals, bar, and moves sum
    the cited rows on the reader's screen, like a bar's length. A total stated in
    the view's prose is still a fact: record it as a `measure` first.
+10. **A clump should mean something.** Random dots bunch up and the reader
+   reads the bunching as a burst. When rows are dated, replay them, so the
+   bursts are real; and slow the trip by the log of time open rather than to
+   scale, since to scale most dots flash past unseen.
