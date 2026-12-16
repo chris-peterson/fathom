@@ -12,4 +12,5 @@
   - [fathom:email](/skills/email)
 - Reference
   - [Extending](/extending)
+  - [Exporting a record](/export)
   - [Requirements](/spec)

@@ -59,6 +59,9 @@ Verify a change by exercising the CLI against a scratch record outside the repo:
   leads with it and marks it stale when a fact it rests on changes in content
   (a `classify` row doesn't count), or when one is superseded or contradicted.
   Each view opens with it, cited.
+- **Export.** `fathom export` writes a record as KDL v2 (every row, or
+  `--current` facts), lossless against `record.jsonl`, which stays the live
+  format; `docs/export.md` is the document's reference.
 - **Relations and compaction.** A row's `relates` names the current facts it
   supersedes, contradicts, or corroborates. Compaction only appends
   retractions (with a `reason`), and only what the user confirms; the hooks

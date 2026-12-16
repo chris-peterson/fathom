@@ -16,6 +16,11 @@ every key in its rests-on is a current fact, and every number in its statement
 is one those facts hold. show leads with it and calls it stale when a fact it
 rests on has changed or been retracted since; each view opens with it.
 
+`export` writes the record as a KDL v2 document, for a reader or a bundle that
+wants it outside fathom: every row (the default), or with --current only the
+facts current as of a version. record.jsonl stays the record; the export is a
+copy, so a later fact doesn't reach it until it is exported again.
+
 Views live apart from the facts, in the record's views/ directory: each saved
 view at views/<name>/v<N>.html, and views/renders.jsonl logging every save with
 the inputs it came from (record version, brief and its digest, style and its
@@ -909,6 +914,87 @@ def cmd_history(args):
 
 def cmd_version(args):
     print(Record(args.dir).version)
+
+
+# KDL v2 for `export`. Strings are always quoted, so a value never reads as a keyword or a number;
+# a name is bare only when it is a plain identifier.
+KDL_BARE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
+KDL_KEYWORDS = {"true", "false", "null", "inf", "nan"}
+# Code points KDL v2 forbids unescaped in a document: DEL, the byte-order mark, and direction controls.
+KDL_ESCAPE = {0x7F, 0xFEFF, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)}
+
+
+def kdl_string(v):
+    out = str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    return '"' + "".join(f"\\u{{{ord(c):x}}}" if ord(c) < 0x20 or ord(c) in KDL_ESCAPE else c for c in out) + '"'
+
+
+def kdl_name(k):
+    return k if KDL_BARE.match(k) and k not in KDL_KEYWORDS else kdl_string(k)
+
+
+def kdl_value(v):
+    if v is None:
+        return "#null"
+    if isinstance(v, bool):
+        return "#true" if v else "#false"
+    if isinstance(v, (int, float)):
+        return json.dumps(v)
+    return kdl_string(v)
+
+
+def kdl_node(name, value, depth):
+    """A value as a node: a scalar as its argument, a list as `(list)` with its items as arguments (or children
+    named `-` when they are maps or lists), and a map as children."""
+    pad = "    " * depth
+    if isinstance(value, dict):
+        return "\n".join([f"{pad}{kdl_name(name)} {{", *(kdl_node(k, v, depth + 1) for k, v in value.items()), f"{pad}}}"])
+    if isinstance(value, list):
+        # (list) marks a list, so one of one item doesn't read back as a scalar.
+        if all(not isinstance(x, (dict, list)) for x in value):
+            return " ".join([f"{pad}(list){kdl_name(name)}", *(kdl_value(x) for x in value)])
+        return "\n".join([f"{pad}(list){kdl_name(name)} {{", *(kdl_node("-", x, depth + 1) for x in value), f"{pad}}}"])
+    return f"{pad}{kdl_name(name)} {kdl_value(value)}"
+
+
+FACT_PROPS = ("type", "certainty", "visibility", "retracted", "recorded")
+
+
+def kdl_fact(row):
+    head = " ".join([f"fact seq={row['seq']} key={kdl_string(row['key'])}",
+                     *(f"{k}={kdl_value(row[k])}" for k in FACT_PROPS if k in row)])
+    body = [kdl_node(k, v, 1) for k, v in row.items() if k not in ("seq", "key", *FACT_PROPS)]
+    return head + (" {\n" + "\n".join(body) + "\n}" if body else "")
+
+
+def cmd_export(args):
+    record = Record(args.dir)
+    version = record.version if args.as_of is None else args.as_of
+    if version > record.version:
+        fail(f"version {version} is past the record's latest, {record.version}")
+    meta = record.meta(version)
+    out = ["/- kdl-version 2",
+           f"// {meta.get('title', '')}: a fathom record of kind {meta.get('kind', '')}, as of v{version}, "
+           + ("its current facts." if args.current else "every row, in seq order. Reading as of version N takes each key's latest row with seq <= N, dropping retractions.")]
+    if args.current:
+        out.append(" ".join(["record", *(f"{kdl_name(k)}={kdl_value(v)}" for k, v in meta.items()), f"version={version}"]))
+        facts = record.as_of(version)
+        out += [kdl_fact(facts[k]) for k in sorted(facts, key=lambda k: facts[k]["seq"])]
+    else:
+        for row in record.all:
+            if row["seq"] > version:
+                break
+            if "record" in row:
+                out.append(" ".join([f"record seq={row['seq']}", *(f"{kdl_name(k)}={kdl_value(v)}" for k, v in row["record"].items()),
+                                     *([f"recorded={kdl_value(row['recorded'])}"] if "recorded" in row else [])]))
+            else:
+                out.append(kdl_fact(row))
+    text = "\n".join(out) + "\n"
+    if args.output:
+        Path(args.output).write_text(text)
+        print(f"{Path(args.output).resolve()}: v{version}, {len(out) - 2} nodes")
+    else:
+        sys.stdout.write(text)
 
 
 def cmd_retitle(args):
@@ -1928,6 +2014,14 @@ def build_parser():
     s = sub.add_parser("version", help="the record's latest version")
     s.add_argument("dir")
     s.set_defaults(func=cmd_version)
+
+    s = sub.add_parser("export", help="the record as a KDL document: every row, or its current facts")
+    s.add_argument("dir")
+    s.add_argument("--as-of", type=int, help="export as of this version; the default is the latest")
+    s.add_argument("--current", action="store_true", help="only the facts current as of the version, without superseded rows or retractions")
+    s.add_argument("--format", choices=["kdl"], default="kdl")
+    s.add_argument("-o", "--output", help="write to this file and print its path, rather than writing to stdout")
+    s.set_defaults(func=cmd_export)
 
     s = sub.add_parser("retitle", help="give the record a new title, as a new version")
     s.add_argument("dir")

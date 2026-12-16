@@ -160,6 +160,13 @@ While one process writes to a record, the system shall make every other writer
 wait, and number each writer's rows from the record as it stands once the wait
 ends, so concurrent writers never share a version.
 
+#### `RECORD-19`
+When asked to export a record, the system shall write it as a KDL v2 document
+holding either every row in version order or only the facts current as of a
+version, from which every row reads back exactly as the record holds it, so the
+record can travel with a bundle or a printed view without its reader needing
+fathom, while the record itself stays the append-only JSONL file.
+
 ### `LEDE`
 The record's bottom line
 

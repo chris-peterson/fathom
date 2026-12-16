@@ -6,6 +6,7 @@ docs/*
 !docs/README.md
 !docs/principles.md
 !docs/extending.md
+!docs/export.md
 
 __pycache__
 .DS_Store

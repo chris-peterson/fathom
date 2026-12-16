@@ -4,6 +4,7 @@
 
 ### Added
 
+- **`fathom export` writes a record as KDL.** `fathom export <record>` prints every row as a KDL v2 document, `--current` only the facts current as of the latest version (or `--as-of <N>`), and `-o <file>` writes it to a file; every row reads back exactly as the record holds it. `record.jsonl` stays the live record; the export is a copy for a bundle, an attachment, or a reader without fathom. The [export reference](https://chris-peterson.github.io/fathom/#/export) gives the document's shape with examples.
 - **A flowing-dots chart can replay the work through time.** Give each row of a `flow-dots` table when it was delivered (`data-fd-when`) and, optionally, opened (`data-fd-start`), and set `data-fd-replay="<seconds>"` on the figure: each dot sets out when its work began and travels slower the longer it was open, so bursts on the chart are bursts in the work rather than chance. Nodes fill like a glass as their weight arrives and the first column drains as it leaves, with the date under the first column, then everything resets together; `data-fd-fill="ends"` keeps a hub in the middle unfilled.
 - **Links and dots can take the color of where they're going.** `data-fd-color-by="target"` colors each link, and each dot along it, by the node it flows into, so everything into a hub shares one color and fans out in its destinations' colors.
 - **Node colors.** A `script.fd-node-colors` JSON map in the figure fills named nodes and colors their labels, any CSS color, `light-dark()` included.
