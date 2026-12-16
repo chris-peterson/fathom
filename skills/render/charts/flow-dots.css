@@ -5,7 +5,8 @@
    Inline this file in the view's <style> and flow-dots.js in a <script> at the end of <body>, which
    `fathom scaffold --chart flow-dots` does. It takes the page's font and sets its own colors, so it
    sits in any style. The script reads its data from the tables below, so every number it draws is
-   one `fathom check` read; without the script, or on paper, the tables are the chart.
+   one `fathom check` read; without the script the tables are the chart, and on paper every stage
+   prints as a sankey drawn from the same tables.
 
    Markup it reads:
      <figure class="flowdots" id="…">
@@ -131,7 +132,13 @@
 .fd-plot.fd-on-dot { cursor: pointer; }
 .fd-plot svg.focused .fd-edge { stroke-opacity: .04; }
 .fd-plot svg.focused .fd-edge.on { stroke-opacity: .45; }
-.fd-plot svg .fd-node { cursor: pointer; }
+.fd-plot svg .fd-node { cursor: pointer; transition: opacity .2s, filter .2s; }
+.fd-plot svg .fd-edge { transition: stroke-opacity .15s, filter .2s; }
+/* A held dot: everything off its path falls back, faint and soft; its path stays sharp. */
+.fd-plot svg.held .fd-edge:not(.path) { stroke-opacity: .03; filter: blur(1.5px); }
+.fd-plot svg.held .fd-edge.path { stroke-opacity: .5; }
+.fd-plot svg.held .fd-node:not(.path) { opacity: .25; filter: blur(1px); }
+.fd-plot svg.held .fd-node.path { opacity: 1; }
 .fd-plot svg .fd-node:focus { outline: none; }
 .fd-plot svg .fd-node:focus-visible .fd-hole { stroke: var(--fd-accent); stroke-width: 2; }
 .fd-plot svg.focused .fd-node { opacity: .3; }
@@ -170,10 +177,30 @@
 .fd-data summary { cursor: pointer; font-size: 0.88rem; color: var(--fd-muted); }
 .fd-data table { margin-top: 8px; }
 .fd-data table[hidden] { display: none; }
+.fd-data caption { caption-side: top; text-align: left; padding: 4px 0; font-weight: 600; font-size: 0.88rem; }
+
+/* Paper: the dots can't move and the tabs can't be pressed, so the script writes every stage as a
+   sankey into .fd-print, shown only in print, in place of the tabs, the live plot, and its summary. */
+.fd-print { display: none; }
+.fd-print-stage { display: grid; gap: 8px; }
+.fd-print-stage > h4 { margin: 0; font-size: 1rem; white-space: pre; }
+.fd-print-stage > h4 span { margin-left: 10px; color: var(--fd-muted); font-weight: 400; font-size: 0.84rem; }
+.fd-sankey { display: block; width: 100%; height: auto; }
+/* No halo behind the labels: a paint-order stroke prints as a smear in some PDF viewers, and every
+   label sits in clear space beside its bar. */
+.fd-sankey text { fill: var(--fd-ink); font-size: 12.5px; }
+.fd-sankey .fd-count, .fd-sankey .fd-col { fill: var(--fd-muted); font-size: 11px; }
+.fd-sankey .fd-col { font-size: 11.5px; font-weight: 600; }
+.fd-sankey [data-tone] { fill: var(--tone); }
+.fd-sankey .fd-ribbon { fill: color-mix(in srgb, var(--tone) 34%, var(--fd-surface)); stroke: color-mix(in srgb, var(--tone) 34%, var(--fd-surface)); stroke-width: .6; }
+.fd-sankey .fd-idle { stroke: var(--fd-muted); stroke-width: 2; stroke-dasharray: 3 3; }
 
 @media (prefers-reduced-motion: reduce) { .flowdots * { transition: none !important; } }
 @media print {
-  .flowdots { break-inside: avoid; }
   .fd-plot > canvas, .fd-tip, .fd-focus, .fd-filter, .fd-copy { display: none !important; }
   .fd-plot > svg { min-width: 0; }
+  .fd-live > .fd-tabs, .fd-live > .fd-stack, .fd-live > .fd-plot, .fd-live > .fd-newkey { display: none !important; }
+  .fd-live > .fd-print { display: grid; gap: 22px; }
+  .fd-print-stage { break-inside: avoid; }
+  .fd-data table[hidden] { display: table !important; }
 }

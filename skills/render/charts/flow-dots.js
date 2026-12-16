@@ -143,13 +143,20 @@
     svg.setAttribute("aria-label", `${D.columns.map(c => c.title).join(", then ")}; each ring splits what passes through it by status`);
     const canvas = make("canvas", "", plot); canvas.setAttribute("aria-hidden", "true");
     const ctx = canvas.getContext("2d");
-    const focusLine = make("p", "fd-focus", fig, plot.nextSibling);
+    // On paper the dots can't move and the tabs can't be pressed, so every stage prints, one after
+    // another, as a sankey (paper() below). The stylesheet shows this block only in print.
+    const printed = make("div", "fd-print", fig, plot.nextSibling);
+    const focusLine = make("p", "fd-focus", fig, printed.nextSibling);
     focusLine.setAttribute("aria-live", "polite");
     const HINT = "Hover or tap a name to follow only its paths.";
     focusLine.textContent = HINT;
     const data = make("details", "fd-data", fig, focusLine.nextSibling);
     make("summary", "", data).textContent = "The numbers behind this chart";
-    for (const s of D.stages) data.append(s.table);
+    for (const s of D.stages) {
+      // Each stage's table names its stage, since paper prints them all, one under another.
+      if (D.stages.length > 1 && !s.table.caption) { const cap = s.table.createCaption(); cap.className = "fd-stage-cap"; cap.textContent = s.name; }
+      data.append(s.table);
+    }
     const legend = fig.querySelector(":scope > .fd-statuses");
     if (legend) fig.insertBefore(legend, data);
     const newKey = make("p", "fd-newkey", fig, data);
@@ -313,6 +320,7 @@
     }
 
     function draw() {
+      if (heldDot) hold(null);  // a redraw clears the dots, so nothing stays held
       resolveColors();
       const i = state.stage, stage = D.stages[i];
       tabs.forEach((t, j) => { t.setAttribute("aria-selected", String(j === i)); t.tabIndex = j === i ? 0 : -1; });
@@ -415,6 +423,120 @@
       state.focus = null; setFocus(null);
       sizeCanvas();
       dots.length = 0;
+      paper();
+    }
+
+    // A stage as a sankey, for paper: each column's nodes are bars as tall as their weight, and each
+    // link a ribbon as wide as its weight. Status takes the color, since paper has one color channel to
+    // spend and status is what the ring carried; the series stay in the tables. Each bar takes the
+    // colors of the ribbons where they touch it, so its split by status lines up with them. A node too
+    // small to label gets room for its name, never a thicker bar.
+    // The paper layout's node order, one for every stage so the printed stages compare: each node sits
+    // near what it connects to (a few barycenter sweeps over every stage's weight), so ribbons from one
+    // source stay together instead of crossing the chart. A fixed column keeps its slots.
+    function paperOrder() {
+      const w = new Map(), size = D.columns.map(() => new Map());
+      for (const s of D.stages) for (const r of visible(s)) r.path.forEach((key, c) => {
+        size[c].set(key, (size[c].get(key) || 0) + r.n);
+        if (c < K - 1) { const e = `${c}|${key}|${r.path[c + 1]}`; w.set(e, (w.get(e) || 0) + r.n); }
+      });
+      const pos = size.map((m, c) => new Map((D.columns[c].slots || [...m.keys()].sort((a, b) => m.get(b) - m.get(a) || a.localeCompare(b))).map((k, i) => [k, i])));
+      const center = (c, key, side) => {
+        let sum = 0, n = 0;
+        for (const [e, x] of w) {
+          const [cc, a, b] = e.split("|"); if (+cc !== (side < 0 ? c - 1 : c)) continue;
+          if (side < 0 && b === key) { sum += pos[c - 1].get(a) * x; n += x; }
+          if (side > 0 && a === key) { sum += pos[c + 1].get(b) * x; n += x; }
+        }
+        return n ? sum / n : pos[c].get(key);
+      };
+      const sweep = (c, side) => {
+        if (D.columns[c].slots) return;
+        const keys = [...pos[c].keys()], at = new Map(keys.map(k => [k, center(c, k, side)]));
+        keys.sort((a, b) => at.get(a) - at.get(b) || size[c].get(b) - size[c].get(a) || a.localeCompare(b));
+        pos[c] = new Map(keys.map((k, i) => [k, i]));
+      };
+      for (let pass = 0; pass < 4; pass++) {
+        for (let c = 1; c < K; c++) sweep(c, -1);
+        for (let c = K - 2; c >= 0; c--) sweep(c, 1);
+      }
+      return pos;
+    }
+
+    function sankey(stage, pos) {
+      const L = build(stage), rank = s => D.statuses.indexOf(s);
+      const total = Math.max(1, ...L.cols.map(m => [...m.values()].reduce((s, n) => s + n.total, 0)));
+      const BAR = 10, GAP = 5, MIN = 15, SPAN = 300, TOPS = 26, k = SPAN / total;
+      const lists = L.cols.map((m, c) => [...m.values()].sort((a, b) => pos[c].get(a.key) - pos[c].get(b.key)));
+      const tall = lists.map(list => list.reduce((y, n) => {
+        n.h = n.total ? Math.max(n.total * k, 1.5) : 0;
+        n.slot = Math.max(n.h, MIN);
+        return y + n.slot + GAP;
+      }, 0) - GAP);
+      const H = Math.max(...tall);
+      lists.forEach((list, c) => {
+        let y = TOPS + (H - tall[c]) / 2;
+        for (const n of list) { n.top = y + (n.slot - n.h) / 2; n.out = n.top; n.in = n.top; y += n.slot + GAP; }
+      });
+      const flows = new Map();
+      for (const r of visible(stage)) if (r.n > 0) for (let c = 0; c < K - 1; c++) {
+        const a = L.cols[c].get(r.path[c]), b = L.cols[c + 1].get(r.path[c + 1]), key = `${c}|${a.key}|${b.key}|${r.status.key}`;
+        const f = flows.get(key) || { a, b, s: r.status, n: 0 }; f.n += r.n; flows.set(key, f);
+      }
+      const list = [...flows.values()];
+      // Ribbons leave a node in the order of where they go, and arrive in the order of where they came
+      // from, so they cross as little as the layout allows; status breaks ties.
+      const by = (other) => (f, g) => f[other].top - g[other].top || rank(f.s) - rank(g.s);
+      for (const f of [...list].sort(by("b"))) { f.y0 = f.a.out; f.a.out += f.n * k; f.a.outs = [...(f.a.outs || []), f]; }
+      for (const f of [...list].sort(by("a"))) { f.y1 = f.b.in; f.b.in += f.n * k; f.b.ins = [...(f.b.ins || []), f]; }
+      const sv = document.createElementNS(NS, "svg");
+      sv.setAttribute("class", "fd-sankey");
+      sv.setAttribute("viewBox", `0 0 ${W} ${TOPS + H + PAD}`);
+      sv.setAttribute("role", "img");
+      sv.setAttribute("aria-label", `${stage.name}: ${D.columns.map(c => c.title).join(", then ")}, each link as wide as its weight and colored by status`);
+      D.columns.forEach((c, j) => { const t = el("text", { x: X[j], y: 14, class: "fd-col", "text-anchor": j === 0 ? "end" : j === K - 1 ? "start" : "middle" }, sv); t.textContent = c.title; });
+      // Ribbons are opaque tints, widest first, so a thin ribbon crossing a wide one stays on top and
+      // neighbors of one status don't leave seams where translucent edges overlap.
+      const rg = el("g", {}, sv);
+      for (const f of [...list].sort((f, g) => g.n - f.n)) {
+        const w = f.n * k, x0 = f.a.x + BAR / 2, x1 = f.b.x - BAR / 2, mx = (x0 + x1) / 2;
+        el("path", { class: "fd-ribbon", "data-tone": f.s.tone,
+          d: `M${x0},${f.y0} C${mx},${f.y0} ${mx},${f.y1} ${x1},${f.y1} L${x1},${f.y1 + w} C${mx},${f.y1 + w} ${mx},${f.y0 + w} ${x0},${f.y0 + w} Z` }, rg);
+      }
+      // A bar is colored by the ribbons where they touch it: arrivals on its left half, departures on its
+      // right (the whole bar at either end of the chart), so its split by status lines up with them.
+      const strip = (g, fs, x, w, at) => { for (const f of fs || []) el("rect", { x, y: f[at], width: w, height: Math.max(f.n * k, 1.5), "data-tone": f.s.tone }, g); };
+      for (const list of lists) for (const n of list) {
+        const g = el("g", { class: "fd-bar-node" }, sv), x = n.x - BAR / 2;
+        if (n.col === 0) strip(g, n.outs, x, BAR, "y0");
+        else if (n.col === K - 1) strip(g, n.ins, x, BAR, "y1");
+        else { strip(g, n.ins, x, BAR / 2, "y1"); strip(g, n.outs, n.x, BAR / 2, "y0"); }
+        if (!n.total) el("line", { x1: n.x - BAR / 2, x2: n.x + BAR / 2, y1: n.top, y2: n.top, class: "fd-idle" }, g);
+        const left = n.col === 0;
+        const t = el("text", { x: left ? n.x - BAR / 2 - 6 : n.x + BAR / 2 + 6, y: n.top + n.h / 2 + 4, "text-anchor": left ? "end" : "start" }, g);
+        t.textContent = n.key;
+        el("tspan", { class: "fd-count", dx: 6 }, t).textContent = n.total ? fmt(n.total) : "idle";
+      }
+      return sv;
+    }
+
+    // Every stage for paper, in order: its name, its note, its summary, and its sankey.
+    function paper() {
+      const pos = paperOrder();
+      printed.replaceChildren(...D.stages.map((s, j) => {
+        const box = document.createElement("section");
+        box.className = "fd-print-stage";
+        if (D.stages.length > 1) {
+          const h = document.createElement("h4");
+          h.textContent = `${j + 1}  ${s.name}`;
+          if (s.when) { const w = document.createElement("span"); w.textContent = s.when; h.append(w); }
+          box.append(h);
+        }
+        const note = s.sec.querySelector(".fd-note");
+        if (note) box.append(note.cloneNode(true));
+        box.append(summarize(j), sankey(s, pos));
+        return box;
+      }));
     }
 
     let tipTimer = null, tipHover = false;
@@ -535,8 +657,10 @@
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (onScreen && layout && !document.hidden) {
-        if (!reduceMotion.matches) {
-          if (D.replay) { if (!heldDot) replayStep(dt); }
+        // Holding a dot pauses them all: nothing sets out, moves, or lands until it is let go.
+        if (!reduceMotion.matches && heldDot) { /* paused */ }
+        else if (!reduceMotion.matches) {
+          if (D.replay) replayStep(dt);
           else {
           const pool = (state.focus ? layout.paths.filter(p => touches(p, state.focus)) : layout.paths).filter(p => !p.row.still);
           const sum = pool.reduce((s, p) => s + p.row.n, 0);
@@ -549,26 +673,31 @@
           }
           if (!sum) carry = 0;
           }
-          for (const d of dots) if (d !== heldDot) {
+          for (const d of dots) {
             d.t += dt * d.speed;
             // A replayed dot counts toward each node as it reaches it.
             if (D.replay) for (const at = Math.min(Math.floor(d.t), K - 1); d.hit < at;) reach(d.p.nodes[++d.hit], d.p.row.n);
           }
-          for (let k = dots.length - 1; k >= 0; k--) if (dots[k].t >= K - 1 && dots[k] !== heldDot) dots.splice(k, 1);
-        } else dots.length = 0;
+          for (let k = dots.length - 1; k >= 0; k--) if (dots[k].t >= K - 1) dots.splice(k, 1);
+        } else if (reduceMotion.matches) dots.length = 0;
         ctx.clearRect(0, 0, W, layout.H);
-        ctx.globalAlpha = 0.85;
-        for (const d of dots) {
-          if (state.focus && !touches(d.p, state.focus)) continue;
-          const s = Math.floor(d.t), [x, y] = bez(d.p.segs[s].c, d.t - s);
-          ctx.fillStyle = (D.colorBy === "target" && d.p.nodes[Math.min(s, d.p.segs.length - 1) + 1].c0)
+        // While a dot is held, the rest fall back: faint and soft, so the held one reads at a glance.
+        const paint = (d, r) => {
+          const s = Math.min(Math.floor(d.t), d.p.segs.length - 1), [x, y] = bez(d.p.segs[s].c, Math.min(1, d.t - s));
+          ctx.fillStyle = (D.colorBy === "target" && d.p.nodes[s + 1].c0)
             || (dotsBy === "status" ? colors.status[d.p.row.status.key] : colors.series[d.p.row.series]);
-          ctx.beginPath(); ctx.arc(x, y + d.j, d === heldDot ? 4 : 2.4, 0, Math.PI * 2); ctx.fill();
-        }
-        if (heldDot && dots.includes(heldDot)) {
-          const [x, y] = dotAt(heldDot);
-          ctx.globalAlpha = 1; ctx.lineWidth = 2; ctx.strokeStyle = resolve("var(--fd-ink)");
-          ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x, y + d.j, r, 0, Math.PI * 2); ctx.fill();
+        };
+        const held = heldDot && dots.includes(heldDot) ? heldDot : null;
+        ctx.globalAlpha = held ? 0.16 : 0.85;
+        ctx.filter = held ? "blur(1.5px)" : "none";
+        for (const d of dots) if (d !== held && !(state.focus && !touches(d.p, state.focus))) paint(d, 2.4);
+        ctx.filter = "none";
+        if (held) {
+          const [x, y] = dotAt(held);
+          ctx.globalAlpha = 1; paint(held, 4.5);
+          ctx.lineWidth = 2; ctx.strokeStyle = resolve("var(--fd-ink)");
+          ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
         }
       }
       requestAnimationFrame(frame);
@@ -610,11 +739,19 @@
         }
       }
       if (best === heldDot) return;
-      heldDot = best;
-      plot.classList.toggle("fd-on-dot", !!best);
+      hold(best);
       if (best) showDotTip(best); else showTip(state.focus);
     });
-    plot.addEventListener("pointerleave", () => { if (heldDot) { heldDot = null; plot.classList.remove("fd-on-dot"); showTip(state.focus); } });
+    plot.addEventListener("pointerleave", () => { if (heldDot) { hold(null); showTip(state.focus); } });
+    // Holding a dot dims and softens every link and node off its path, so the path stands alone.
+    function hold(d) {
+      heldDot = d;
+      plot.classList.toggle("fd-on-dot", !!d);
+      svg.classList.toggle("held", !!d);
+      const segs = new Set(d ? d.p.segs : []), nodes = new Set(d ? d.p.nodes : []);
+      for (const e of layout.edges) e.el.classList.toggle("path", segs.has(e));
+      for (const n of layout.nodes) n.el.classList.toggle("path", nodes.has(n));
+    }
 
     fig.addEventListener("keydown", e => { if (e.key === "Escape" && state.focus) { state.pinned = false; setFocus(null); } });
     new ResizeObserver(sizeCanvas).observe(svg);

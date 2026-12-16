@@ -470,7 +470,8 @@ but not where the time went.
 
 #### `VIEW-26`
 When a reader points at a moving dot in a chart of things moving through
-stages, the system shall hold that dot still and name the row it stands for,
+stages, the system shall hold every dot still, set the dots, links, and nodes
+off that dot's path back so its path stands out, and name the row it stands for,
 and shall send no dots along a row the view marks as still, while still counting
 its weight, so motion shows only what is moving now.
 
@@ -504,6 +505,13 @@ each row's dot when its work began, slow its trip as the time it was open grows,
 and fill each node with the share of weight that has reached it (emptying the
 first column as dots leave), resetting together once the span has played, so a
 burst of dots is a burst in the work rather than chance.
+
+#### `VIEW-31`
+When a page holding a chart of things moving through stages is printed, the
+system shall draw every state of the work, in order, as a sankey diagram from
+the same tables, each link as wide as its weight and colored by status and each
+node split by status, so a reader on paper sees every state and where it is in
+trouble, rather than the first state's links without their dots.
 
 #### `COMM-01`
 The system shall open every view with its bottom line, before any detail: the

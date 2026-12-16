@@ -32,9 +32,10 @@ before a reader looks at a number, and a path nobody uses goes still.
   or a table.
 - **No path**: if things don't pass through two or more stages in order, it's a
   bar chart or a matrix.
-- **Paper only**: the dots don't print; the static rings, links, and tables do.
-  If the reader will only ever see the PDF, a static chart drawn for paper reads
-  better.
+- **Paper only**: on paper the chart degrades to a sankey per stage (see
+  **On paper** below), which carries volume and status but not series or
+  motion. If the reader will only ever see the PDF and the point is the series,
+  a static chart drawn for paper reads better.
 - **More than about 25 nodes in a column**: aggregate first ("Other teams"), or
   split into small multiples.
 
@@ -118,16 +119,48 @@ Built by the script, no markup needed:
   links, a card gives its notes and status split (with a copy button), and the
   line under the chart says it in words. Click pins it; Escape lets go.
 - **Series filters** as chips, struck through when off, never mistaken for tabs.
-- **Dots that answer.** Point at a moving dot and it stops, wears a ring, and
-  names its row: series, each node on its path, status, and weight. The catch
-  radius is wide enough to take a moving dot, and widens while one is held.
+- **Dots that answer.** Point at a moving dot and every dot stops. The held one
+  grows and wears a ring, its path stays sharp, and everything off it (the
+  other dots, links, and nodes) fades and softens, while a card names its row:
+  series, each node on its path, status, and weight. Move off and the flow
+  picks up where it stopped. The catch radius is wide enough to take a moving
+  dot, and widens while one is held.
 - **Colors from any theme.** Every color is resolved the way the browser paints
   it, so a host page that themes with `light-dark()` or `color-mix()` gets the
   same dots as its links.
 - **The tables** in a "The numbers behind this chart" disclosure, the current
   step's only.
-- Dark mode, reduced motion (no dots; links and rings stay), and print (no dots,
-  no controls).
+- Dark mode, reduced motion (no dots; links and rings stay), and print (a
+  sankey per stage, below).
+
+## On paper
+
+Dots can't move on paper and tabs can't be pressed, so when the page prints,
+the script's print block takes the place of the tabs, the live plot, and its
+summary: **every stage, in order**, each with its name, its note, its status
+bar and moves, and a sankey drawn from the same table.
+
+- **Ribbons are as wide as their weight and colored by status.** Paper has one
+  color channel to spend, and status is what the rings carried; the series
+  stay in the tables.
+- **Ribbons cross as little as the layout allows.** They leave a node in the
+  order of where they go and arrive in the order of where they came from, drawn
+  as opaque tints, widest first, so a thin ribbon stays visible on top.
+- **Nodes are bars colored where the ribbons touch them**: arrivals on the left
+  half, departures on the right, so a bar's split by status lines up with its
+  ribbons.
+- **Labels have no halo**, since some PDF viewers print a text halo as a smear;
+  each label sits in clear space beside its bar.
+- **Small nodes keep room for their name**, never a thicker bar, so the widths
+  still read as volume.
+- **One node order for every stage**, so the printed stages compare the way the
+  tabs do: each node sits beside what it connects to, so ribbons from one
+  source stay together rather than crossing the chart. A fixed column keeps its
+  slots.
+
+"The numbers behind this chart" prints every stage's table, each captioned with
+its stage. Nothing needs adding to the markup; a page printed with `/fathom:pdf`
+gets it.
 
 ## Replay
 
