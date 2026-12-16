@@ -497,6 +497,14 @@ cited element its reader points at, so a reader can see a view's sources
 ### `COMM`
 Communication style: how a view reads
 
+#### `VIEW-30`
+Where a chart of things moving through stages draws rows that each carry when
+the work was delivered, and the view asks for a replay, the system shall send
+each row's dot when its work began, slow its trip as the time it was open grows,
+and fill each node with the share of weight that has reached it (emptying the
+first column as dots leave), resetting together once the span has played, so a
+burst of dots is a burst in the work rather than chance.
+
 #### `COMM-01`
 The system shall open every view with its bottom line, before any detail: the
 record's lede reframed in the terms the view's brief defines, citing `lede`.

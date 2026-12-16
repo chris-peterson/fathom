@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **A flowing-dots chart can replay the work through time.** Give each row of a `flow-dots` table when it was delivered (`data-fd-when`) and, optionally, opened (`data-fd-start`), and set `data-fd-replay="<seconds>"` on the figure: each dot sets out when its work began and travels slower the longer it was open, so bursts on the chart are bursts in the work rather than chance. Nodes fill like a glass as their weight arrives and the first column drains as it leaves, with the date under the first column, then everything resets together; `data-fd-fill="ends"` keeps a hub in the middle unfilled.
+- **Links and dots can take the color of where they're going.** `data-fd-color-by="target"` colors each link, and each dot along it, by the node it flows into, so everything into a hub shares one color and fans out in its destinations' colors.
+- **Node colors.** A `script.fd-node-colors` JSON map in the figure fills named nodes and colors their labels, any CSS color, `light-dark()` included.
+
+### Changed
+
+- **A middle column's name and count share one line** above the node, so a dense column no longer runs one node's count into the next node's name.
+
 ## 0.5.1
 
 ### Fixed
