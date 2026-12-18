@@ -95,6 +95,7 @@
 .st-minor { stroke: var(--st-grid-major); stroke-width: 1; }
 .st-label { fill: var(--st-muted); font-size: 11px; }
 .st-limit { stroke: var(--st-limit); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.st-breach-label { fill: var(--st-breach); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--st-screen); stroke-width: 3px; stroke-linejoin: round; }
 .st-limit-label { fill: var(--st-limit); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--st-screen); stroke-width: 3px; stroke-linejoin: round; }
 .st-trace { fill: none; stroke: var(--st-trace); stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--st-glow)); }
 .st-trace--breach { stroke: var(--st-breach); stroke-width: 3; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--st-breach) 60%, transparent)); }
@@ -115,7 +116,7 @@
 @media print {
   .signaltrace { color-scheme: light; --st-screen: #ffffff; --st-screen-hi: #ffffff; --st-glow: transparent; --st-inset: none; break-inside: auto; }
   /* No halo behind the labels on paper: a paint-order stroke prints as a smear in some PDF viewers. */
-  .st-limit-label { stroke: none; }
+  .st-limit-label, .st-breach-label { stroke: none; }
   .signaltrace > figcaption, .st-key, .st-panel { break-inside: avoid; break-after: avoid; }
   .st-panel { break-after: auto; }
   .st-readout, .st-cursor { display: none; }

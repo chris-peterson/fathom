@@ -1,7 +1,7 @@
 // The `signal-trace` chart: a level traced over time against a floor (or a ceiling), one screen per trace
 // and every screen on one scale, so a run that held and a run that didn't read as two shapes side by
-// side. Each stretch past the limit is drawn red and filled to the limit. The one its author marks
-// with data-redline is circled, with the worst value and how long it lasted beside the ring.
+// side. Each stretch past the limit is drawn red, filled to the limit, and labeled with its worst value
+// and how long it lasted. The one its author marks with data-redline is also circled.
 // signal-trace.md says when to use it and the markup.
 // fathom-requires: redline
 //
@@ -291,6 +291,21 @@
             title: `${over} of ${fmt(b.limit)} from ${when(b.a)} to ${when(b.b)} (${took(b.b - b.a)}), ${b.side === "below" ? "lowest" : "highest"} ${fmt(b.worst)}`,
             left: L, right: w - R, top: Tp + 10, bottom: h - Bt - 4,
           });
+        });
+
+        // Every other breach is labeled too, without a ring, beside its stretch where the label fits.
+        B.filter(b => !b.marked).forEach(b => {
+          const label = `${fmt(b.worst)} for ${took(b.b - b.a)}`, lw = label.length * 6.2;
+          const xa = X(b.a), xb = X(b.b);
+          const y = Math.min(h - Bt - 4, Math.max(Tp + 10, (Y(b.worst) + Y(b.limit)) / 2 + 4));
+          const fits = ([a, z]) => a >= L && z <= w - R && taken.every(([p, q]) => z + 4 < p || a - 4 > q);
+          const right = [xb + 6, xb + 6 + lw], left = [xa - 6 - lw, xa - 6];
+          const at = fits(right) ? right : fits(left) ? left : right[1] <= w - R ? right : left;
+          taken.push(at);
+          const over = b.side === "below" ? `Below the ${D.floorName}` : `Above the ${D.ceilingName}`;
+          const tx = svg("text", { x: at[0], y, class: "st-breach-label" }, s);
+          tx.textContent = label;
+          svg("title", {}, tx).textContent = `${over} of ${fmt(b.limit)} from ${when(b.a)} to ${when(b.b)} (${took(b.b - b.a)}), ${b.side === "below" ? "lowest" : "highest"} ${fmt(b.worst)}`;
         });
 
         // A cursor that reads the level wherever the reader points.

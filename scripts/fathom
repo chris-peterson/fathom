@@ -707,8 +707,110 @@ def redline_warnings(parser):
     return warnings
 
 
+class TraceScaleParser(HTMLParser):
+    """Reads each signal-trace figure's tables: the role of each column (data-st) and every body row's cells."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.figures = []  # {"id": str, "tables": [{"roles": {index: role}, "rows": [[text, ...]]}]}
+        self.depth = 0  # figure nesting while inside a signal-trace figure
+        self.table = self.row = self.cell = None
+        self.head = False
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "figure":
+            if self.depth:
+                self.depth += 1
+            elif "signaltrace" in (a.get("class") or "").split():
+                self.depth = 1
+                self.figures.append({"id": a.get("id") or "", "tables": []})
+            return
+        if not self.depth:
+            return
+        if tag == "table":
+            self.table = {"roles": {}, "rows": []}
+            self.figures[-1]["tables"].append(self.table)
+        elif tag == "thead":
+            self.head = True
+        elif tag == "tr" and self.table is not None:
+            self.row = []
+        elif tag in ("td", "th") and self.row is not None:
+            if self.head and a.get("data-st"):
+                self.table["roles"][len(self.row)] = a["data-st"]
+            self.cell = []
+            self.row.append(self.cell)
+
+    def handle_endtag(self, tag):
+        if not self.depth:
+            return
+        if tag == "figure":
+            self.depth -= 1
+        elif tag == "table":
+            self.table = None
+        elif tag == "thead":
+            self.head = False
+        elif tag == "tr" and self.row is not None:
+            if not self.head and self.table is not None:
+                self.table["rows"].append([" ".join("".join(c).split()) for c in self.row])
+            self.row = self.cell = None
+        elif tag in ("td", "th"):
+            self.cell = None
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            self.cell.append(data)
+
+
+# A trace drawn on a scale its own values and limits cover less than this share of is a flat line:
+# its shape and its breaches can't be read, so it belongs in a figure with traces of its size.
+TRACE_SHARE = 0.25
+
+
+def trace_scale_warnings(view_path):
+    """Each signal-trace trace flattened by the scale its figure shares (CHECK-10)."""
+    parser = TraceScaleParser()
+    parser.feed(Path(view_path).read_text())
+
+    def number(text):
+        try:
+            return float(text.replace(",", ""))
+        except ValueError:
+            return None
+
+    warnings = []
+    for fig in parser.figures:
+        traces = {}
+        for table in fig["tables"]:
+            col = {role: i for i, role in table["roles"].items()}
+            if "trace" not in col:
+                continue
+            limits = "value" not in col
+            for row in table["rows"]:
+                get = lambda role: number(row[col[role]]) if role in col and col[role] < len(row) else None
+                name = row[col["trace"]] if col["trace"] < len(row) else ""
+                if not name:
+                    continue
+                roles = ("floor", "ceiling", "of") if limits else ("value",)
+                traces.setdefault(name, []).extend(v for v in map(get, roles) if v is not None)
+        traces = {k: v for k, v in traces.items() if v}
+        if len(traces) < 2:
+            continue
+        everything = [v for vals in traces.values() for v in vals]
+        lo, hi = min(everything), max(everything)
+        if hi == lo:
+            continue
+        where = f"figure#{fig['id']}" if fig["id"] else "figure.signaltrace"
+        for name, vals in traces.items():
+            share = (max(vals) - min(vals)) / (hi - lo)
+            if max(vals) > min(vals) and share < TRACE_SHARE:
+                warnings.append((where, f"{name} spans {min(vals):g} to {max(vals):g}, {share:.0%} of the {lo:g} to {hi:g} its figure "
+                                        "shares, so its shape and breaches flatten; give each size of run its own figure"))
+    return warnings
+
+
 def check(view_path, record, warned=None):
-    """Checks a view and prints the verdict. Claim and redline warnings go to `warned` when given; they never fail the check."""
+    """Checks a view and prints the verdict. Claim, redline, and trace-scale warnings go to `warned` when given; they never fail the check."""
     parser = parse_view(view_path)
     failures = []
     stamp = parser.meta.get("fathom-version")
@@ -764,7 +866,7 @@ def check(view_path, record, warned=None):
     warnings = claim_warnings(parser, facts)
     for where, why in warnings:
         print(f"  WARN {where}: {why}; record it as a fact, cite the fact that says it, or reword")
-    marks = redline_warnings(parser)
+    marks = redline_warnings(parser) + trace_scale_warnings(view_path)
     for where, why in marks:
         print(f"  WARN {where}: {why}")
     if warned is not None:
@@ -1369,7 +1471,8 @@ def cmd_save(args):
         return status
     if warned and not args.accept_warnings:
         print(f"fathom: saved nothing: {src} has {len(warned)} warning(s); reword them, record the facts they need, "
-              "keep only the redlines the bottom line rests on, or pass --accept-warnings once each one is vetted", file=sys.stderr)
+              "keep only the redlines the bottom line rests on, give each size of trace its own figure, "
+              "or pass --accept-warnings once each one is vetted", file=sys.stderr)
         return 3
     stamps = parse_view(src).meta
     version, brief = int(stamps["fathom-version"]), stamps["fathom-audience"]
@@ -2110,7 +2213,7 @@ def build_parser():
     s.add_argument("--name", help="the view's name; defaults to its brief")
     s.add_argument("--style", help="the named style; defaults to the fathom-style stamp")
     s.add_argument("--accept-warnings", action="store_true",
-                   help="save despite warnings (an absence, limit, totality, or cause no cited fact states; too many or uncited redlines), once each is vetted")
+                   help="save despite warnings (an absence, limit, totality, or cause no cited fact states; too many or uncited redlines; a trace flattened by its figure's scale), once each is vetted")
     s.set_defaults(func=cmd_save)
 
     s = sub.add_parser("publish", help="log where a saved view was published")

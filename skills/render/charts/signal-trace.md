@@ -1,11 +1,11 @@
 # The `signal-trace` chart
 
 A level traced over time against the line it must not cross, like a trace on
-an oscilloscope: one screen per run, every screen on one clock and one scale,
-so a run that held and a run that didn't read as two shapes, one above the
-other. Each stretch past the line is drawn red and filled to the line, and the
-one the bottom line rests on can be circled with a [redline](redline.md), its
-worst value and how long it lasted beside the ring. Reach for it when the
+an oscilloscope: one screen per run, every screen in a figure on one clock and
+one scale, so a run that held and a run that didn't read as two shapes, one
+above the other. Each stretch past the line is drawn red, filled to the line,
+and labeled with its worst value and how long it lasted; the one the bottom line
+rests on can also be circled with a [redline](redline.md). Reach for it when the
 question is "did it stay above the floor, and when it didn't, how far and for
 how long?"
 
@@ -20,7 +20,7 @@ page, redline first.
 | The reader asks | A line chart with a threshold | A table of minimums | signal-trace |
 | --- | --- | --- | --- |
 | Did it hold? | Find where the line dips under another line | One number per run | A verdict beside each screen: held, or how many times it didn't |
-| Where, how far, how long? | Read it off the axes | Nothing | Each breach red and filled to the floor; the one that matters circled and labeled with its worst value and its length |
+| Where, how far, how long? | Read it off the axes | Nothing | Each breach red, filled to the floor, and labeled with its worst value and its length; the one that matters circled |
 | Is this run's shape the good one? | Two runs overlaid tangle; two charts have two scales | Nothing | One screen per run on one clock and one scale, so shapes compare at a glance |
 | What was it at 10:58? | Hover, if the chart has it | Nothing | Point anywhere on a screen and the cursor reads the level there |
 
@@ -32,6 +32,11 @@ page, redline first.
 - **Things move through stages of a path**: `flow-dots`.
 - **More than about six runs**: chart the ones that differ and say how many the
   rest were.
+- **Runs of different sizes** (4 nodes in stage, 16 in production; a queue of
+  tens beside one of thousands): one figure per size, each with its own scale,
+  in the same section. On one shared scale the small runs flatten into a line
+  near the bottom and their breaches vanish. `fathom check` warns when a trace
+  covers less than a quarter of its figure's scale.
 
 ## Markup
 
@@ -98,8 +103,10 @@ Built by the script, no markup needed:
 - **A verdict beside each screen**: a check and "Never below the floor", or a
   cross and how many times it went under, with the lowest value and the time
   under the floor in all.
-- **Each breach red**: the trace turns red past the limit, and the gap between
-  it and the limit is filled and hatched.
+- **Each breach red and labeled**: the trace turns red past the limit, the gap
+  between it and the limit is filled and hatched, and its worst value and length
+  sit beside it ("2 of 4 for 2.2m"), so a second breach reads as plainly as the
+  first.
 - **A ring on the breach that matters**, where a row is marked `data-redline`:
   drawn on once, one ring after another, the first time its screen scrolls into
   view, with the worst value and length appearing beside it ("2 of 4 for
@@ -115,13 +122,16 @@ Built by the script, no markup needed:
 
 ## Design rules
 
-1. **Every breach shows; one is pointed at.** Red and a hatched fill mark each
-   breach, so it reads at a glance and without color. A ring is the renderer
+1. **Every breach shows and says how bad; one is pointed at.** Red, a hatched
+   fill, and a label mark each breach, so it reads at a glance and without
+   color, and none is left for the reader to measure. A ring is the renderer
    saying "this one", so it goes only where the bottom line needs it: ringing
    every breach would make none of them stand out.
-2. **One scale for every screen.** Shapes are only comparable when a minute and
-   a node are the same size on every screen; a run that took longer is a
-   longer trace, not a squeezed one.
+2. **One scale for every screen in a figure, and one size of run per figure.**
+   Shapes are only comparable when a minute and a node are the same size on
+   every screen; a run that took longer is a longer trace, not a squeezed one.
+   But a run of 4 beside a run of 16 is not a comparison of shapes: the scale
+   the large one needs flattens the small one. Give each size its own figure.
 3. **At the floor is not under it.** A trace that sits on the floor holds it;
    only a value under the floor (or over the ceiling) is a breach, and only
    that part of the trace turns red.

@@ -523,10 +523,11 @@ trouble, rather than the first state's links without their dots.
 #### `VIEW-32`
 When a view shows a level that must stay above a floor or below a ceiling over
 time, the system shall offer a chart that draws each run as its own trace, every
-trace on one clock and one scale, with each stretch past the limit drawn apart
-from the rest of the trace, and a verdict beside each trace saying whether it
-held, in preference to a line chart with a threshold line, which leaves the
-reader to find each crossing and measure it.
+trace in a figure on one clock and one scale, with each stretch past the limit
+drawn apart from the rest of the trace and labeled with its worst value and how
+long it lasted, and a verdict beside each trace saying whether it held, in
+preference to a line chart with a threshold line, which leaves the reader to
+find each crossing and measure it.
 
 #### `VIEW-33`
 Where a view's bottom line rests on one part of a chart or of the page that a
@@ -612,13 +613,20 @@ why", "so that") that none of its cited facts states, the system shall warn
 with the element's text.
 
 #### `CHECK-08`
-While a view has `CHECK-07` or `CHECK-09` warnings, the system shall refuse to
+While a view has `CHECK-07`, `CHECK-09`, or `CHECK-10` warnings, the system shall refuse to
 save it unless told to accept them.
 
 #### `CHECK-09`
 When a view circles more than three things (`VIEW-33`), or circles an element
 that cites no fact, the system shall warn, since a view that points at many
 things points at none.
+
+#### `CHECK-10`
+When a chart of levels against a limit (`VIEW-32`) puts on one scale a trace
+whose own range, its values and limits, covers less than a quarter of the range
+the figure shares, the system shall warn with the trace and both ranges, since
+on that scale its shape and its breaches flatten into a line; runs of different
+sizes belong in figures of their own.
 
 ### `ACCESS`
 Who may read a fact: a view is no wider than its narrowest fact
