@@ -116,13 +116,10 @@
       }
       out.push(...stretches);
     }
-    // The breaches its author marked: one holding a marked sample, or the worst of a marked trace.
+    // The breaches its author marked: one holding a marked sample, or every breach of a marked trace,
+    // since a trace is marked when its verdict, which counts them all, is what the bottom line rests on.
     const marks = s.filter(p => p.marked).map(p => p.ms);
-    for (const b of out) b.marked = marks.some(m => m >= b.a && m <= b.b);
-    if (t.marked && out.length && !out.some(b => b.marked)) {
-      const depth = b => Math.abs(b.worst - b.limit);
-      out.reduce((w, b) => (depth(b) > depth(w) || (depth(b) === depth(w) && b.b - b.a > w.b - w.a) ? b : w)).marked = true;
-    }
+    for (const b of out) b.marked = t.marked || marks.some(m => m >= b.a && m <= b.b);
     return out.sort((x, y) => x.a - y.a);
   }
 
@@ -286,11 +283,17 @@
         const taken = [...boxes.map(R_ ? R_.extent : () => []), ...limitLabels];
         marked.forEach((b, j) => {
           const over = b.side === "below" ? `Below the ${D.floorName}` : `Above the ${D.ceilingName}`;
-          R_.ring(s, boxes[j], {
-            label: `${fmt(b.worst)} for ${took(b.b - b.a)}`, seed: j % 3, taken,
+          const label = `${fmt(b.worst)} for ${took(b.b - b.a)}`;
+          const el = R_.ring(s, boxes[j], {
+            label, seed: j % 3, taken,
             title: `${over} of ${fmt(b.limit)} from ${when(b.a)} to ${when(b.b)} (${took(b.b - b.a)}), ${b.side === "below" ? "lowest" : "highest"} ${fmt(b.worst)}`,
             left: L, right: w - R, top: Tp + 10, bottom: h - Bt - 4,
           });
+          // Rings side by side leave no room beside them: the label goes inside its breach instead.
+          if (!el.frLabel) {
+            const bx = boxes[j];
+            svg("text", { x: bx.x + bx.w / 2, y: Math.min(h - Bt - 4, bx.y + bx.h / 2 + 4), "text-anchor": "middle", class: "st-breach-label" }, s).textContent = label;
+          }
         });
 
         // Every other breach is labeled too, without a ring, beside its stretch where the label fits.

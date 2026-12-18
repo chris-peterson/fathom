@@ -84,7 +84,7 @@ start.
 | `data-st="ceiling"` | Optional: the level a trace must not go over. A trace can have both |
 | `data-st="of"` | Optional: the whole the values are out of, so they read "2 of 4" |
 | `data-st="note"` | Optional: a short line under the trace's name (the setup that differed) |
-| `data-redline` | Optional, rarely: on a sample, circle the breach it falls in; on a trace's row, circle that trace's worst breach. Only for the breach the bottom line rests on; [redline.md](redline.md) says when one is earned |
+| `data-redline` | Optional, rarely: on a sample, circle the breach it falls in; on a trace's row, circle every breach of that trace, the ones its verdict counts. Only for what the bottom line rests on: mark the trace when the headline counts its breaches ("below the floor twice"), a sample when it rests on one of them. Each circle counts toward the view's limit; [redline.md](redline.md) says when one is earned |
 | `data-st-shape="line"` | On the figure: join samples with straight lines, for a level that moves continuously (latency, queue depth), instead of holding each value. Breaches then start and end where the line crosses the limit |
 | `data-st-clock="wall"` | On the figure: label each screen's axis with the time of day instead of the time since the trace began. Every screen still spans the same length of time |
 | `data-st-tz` | On the figure, with `wall`: the zone of the axis, `utc` (the default), `local` for the reader's own, or a zone name such as `America/Los_Angeles`. The screen names its zone |

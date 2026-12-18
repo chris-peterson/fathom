@@ -193,6 +193,17 @@ that claim more than a fact usually holds, an absence ("no", "nothing",
 one when none of its cited facts does gets a `WARN` line. Warnings leave the
 exit code alone; they are what step 3's rule missed.
 
+**Look at the page before saving.** The check reads every number a chart draws
+from, never the drawing. Open the view in a browser and screenshot each chart
+once its animation settles (rings draw one after another, so wait for the
+last), and read it against what the view says: every
+breach the verdict counts is visible and labeled, every ring the bottom line
+needs is drawn, no trace flattens into a line on a scale shared with something
+bigger, and no label covers another. A chart that passes the check can still
+hide its own point; fix the markup and render again. Load each new render at a
+fresh URL (add a query string): a browser can serve the page it cached, with the
+chart script that was inlined before.
+
 Before saving, reread the view sentence by sentence against the facts each one
 cites, with the five checks from step 3: a sentence passes when its cited facts
 say all of it, not just its subject. Resolve every `WARN` by rewording, by

@@ -531,7 +531,8 @@ find each crossing and measure it.
 
 #### `VIEW-33`
 Where a view's bottom line rests on one part of a chart or of the page that a
-reader could miss, the system shall let the view circle that part in red with a
+reader could miss, or on every breach of one run, the system shall let the view
+circle that part, or each of those breaches, in red with a
 label drawn from its cited rows, drawn on once when it is first seen, and shall
 inline what a chart template needs for it whenever the chart is asked for, so
 the renderer can point at what matters while the check still reads every number
@@ -617,8 +618,8 @@ While a view has `CHECK-07`, `CHECK-09`, or `CHECK-10` warnings, the system shal
 save it unless told to accept them.
 
 #### `CHECK-09`
-When a view circles more than three things (`VIEW-33`), or circles an element
-that cites no fact, the system shall warn, since a view that points at many
+When a view circles more than three things (`VIEW-33`), counting each ring a
+chart draws for a marked row, or circles an element that cites no fact, the system shall warn, since a view that points at many
 things points at none.
 
 #### `CHECK-10`
@@ -627,6 +628,12 @@ whose own range, its values and limits, covers less than a quarter of the range
 the figure shares, the system shall warn with the trace and both ranges, since
 on that scale its shape and its breaches flatten into a line; runs of different
 sizes belong in figures of their own.
+
+#### `CHECK-11`
+Before a view holding a chart is saved, the system shall look at each chart as
+drawn, not only at the numbers it draws from, and render the view again when a
+breach its verdict counts, a ring its bottom line needs, or a trace's shape
+can't be seen, since a chart can pass the check and still hide its point.
 
 ### `ACCESS`
 Who may read a fact: a view is no wider than its narrowest fact

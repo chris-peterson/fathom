@@ -41,7 +41,8 @@ Two ways in, both with `data-redline`:
 (`// fathom-requires: redline`), so `fathom scaffold --chart <chart>` inlines it
 ahead of the chart. The chart decides what a marked row rings and builds the
 label from the cited rows; `signal-trace` rings the breach a marked sample falls
-in, labeled with its worst value and its length.
+in, or every breach of a marked trace, labeled with its worst value and its
+length. Each ring a chart draws counts toward the limit of three.
 
 ```html
 <tr data-fact="run-a-serving" data-redline><td>Run A</td><td><time datetime="…">10:57</time></td><td>2</td></tr>

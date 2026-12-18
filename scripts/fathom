@@ -695,11 +695,13 @@ def claim_warnings(parser, facts):
 REDLINE_LIMIT = 3
 
 
-def redline_warnings(parser):
-    """Too many marks, and any mark on something no fact backs."""
+def redline_warnings(parser, view_path=None):
+    """Too many rings, counting each one a chart draws for a marked row, and any mark on something no fact backs."""
     warnings = []
-    if len(parser.redlines) > REDLINE_LIMIT:
-        warnings.append(("data-redline", f"marks {len(parser.redlines)} things; keep at most {REDLINE_LIMIT}, the ones the bottom line "
+    marked_rows, rings = trace_rings(view_path) if view_path else (0, 0)
+    count = len(parser.redlines) - marked_rows + rings
+    if count > REDLINE_LIMIT:
+        warnings.append(("data-redline", f"circles {count} things; keep at most {REDLINE_LIMIT}, the ones the bottom line "
                                          "rests on, or none of them stands out"))
     for tag, cited in parser.redlines:
         if not cited:
@@ -708,11 +710,12 @@ def redline_warnings(parser):
 
 
 class TraceScaleParser(HTMLParser):
-    """Reads each signal-trace figure's tables: the role of each column (data-st) and every body row's cells."""
+    """Reads each signal-trace figure's tables: the role of each column (data-st) and every body row's cells,
+    each cell's <time datetime> where it has one, and whether the row is marked data-redline."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.figures = []  # {"id": str, "tables": [{"roles": {index: role}, "rows": [[text, ...]]}]}
+        self.figures = []  # {"id": str, "tables": [{"roles": {index: role}, "rows": [row]}]}, row: {"cells", "times", "marked"}
         self.depth = 0  # figure nesting while inside a signal-trace figure
         self.table = self.row = self.cell = None
         self.head = False
@@ -734,12 +737,15 @@ class TraceScaleParser(HTMLParser):
         elif tag == "thead":
             self.head = True
         elif tag == "tr" and self.table is not None:
-            self.row = []
+            self.row = {"cells": [], "times": [], "marked": "data-redline" in a}
         elif tag in ("td", "th") and self.row is not None:
             if self.head and a.get("data-st"):
-                self.table["roles"][len(self.row)] = a["data-st"]
+                self.table["roles"][len(self.row["cells"])] = a["data-st"]
             self.cell = []
-            self.row.append(self.cell)
+            self.row["cells"].append(self.cell)
+            self.row["times"].append(None)
+        elif tag == "time" and self.cell is not None and a.get("datetime"):
+            self.row["times"][-1] = a["datetime"]
 
     def handle_endtag(self, tag):
         if not self.depth:
@@ -752,7 +758,8 @@ class TraceScaleParser(HTMLParser):
             self.head = False
         elif tag == "tr" and self.row is not None:
             if not self.head and self.table is not None:
-                self.table["rows"].append([" ".join("".join(c).split()) for c in self.row])
+                self.row["cells"] = [" ".join("".join(c).split()) for c in self.row["cells"]]
+                self.table["rows"].append(self.row)
             self.row = self.cell = None
         elif tag in ("td", "th"):
             self.cell = None
@@ -767,19 +774,69 @@ class TraceScaleParser(HTMLParser):
 TRACE_SHARE = 0.25
 
 
-def trace_scale_warnings(view_path):
-    """Each signal-trace trace flattened by the scale its figure shares (CHECK-10)."""
+def trace_number(text):
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def trace_figures(view_path):
     parser = TraceScaleParser()
     parser.feed(Path(view_path).read_text())
+    return parser.figures
 
-    def number(text):
-        try:
-            return float(text.replace(",", ""))
-        except ValueError:
-            return None
 
+def trace_rings(view_path):
+    """The marked rows in signal-trace figures, and the rings the chart draws for them (CHECK-09): one per breach
+    holding a marked sample, and one per breach of a marked trace. A breach is a run of consecutive samples past
+    the trace's floor or ceiling."""
+    marked_rows = rings = 0
+    for fig in trace_figures(view_path):
+        limits, samples, marked = {}, {}, set()
+        for table in fig["tables"]:
+            col = {role: i for i, role in table["roles"].items()}
+            if "trace" not in col:
+                continue
+            cell = lambda row, role: row["cells"][col[role]] if role in col and col[role] < len(row["cells"]) else ""
+            for n, row in enumerate(table["rows"]):
+                name = cell(row, "trace")
+                if not name:
+                    continue
+                marked_rows += row["marked"]
+                if "value" not in col:
+                    limits[name] = (trace_number(cell(row, "floor")), trace_number(cell(row, "ceiling")))
+                    if row["marked"]:
+                        marked.add(name)
+                    continue
+                v = trace_number(cell(row, "value"))
+                if v is None:
+                    continue
+                when = row["times"][col["at"]] if "at" in col and col["at"] < len(row["times"]) else None
+                samples.setdefault(name, []).append((when or cell(row, "at"), n, v, row["marked"]))
+        for name, rows in samples.items():
+            floor, ceiling = limits.get(name, (None, None))
+            try:
+                rows.sort(key=lambda r: (datetime.fromisoformat(r[0].replace("Z", "+00:00")).timestamp(), r[1]))
+            except ValueError:
+                rows.sort(key=lambda r: (trace_number(r[0]) if trace_number(r[0]) is not None else r[1], r[1]))
+            for past in (lambda v: floor is not None and v < floor, lambda v: ceiling is not None and v > ceiling):
+                stretch = None  # whether the stretch under way holds a marked sample
+                for _, _, v, mark in rows + [(None, None, None, False)]:
+                    if v is not None and past(v):
+                        stretch = bool(stretch) or mark
+                        continue
+                    if stretch is not None:
+                        rings += name in marked or stretch
+                    stretch = None
+    return marked_rows, rings
+
+
+def trace_scale_warnings(view_path):
+    """Each signal-trace trace flattened by the scale its figure shares (CHECK-10)."""
+    number = trace_number
     warnings = []
-    for fig in parser.figures:
+    for fig in trace_figures(view_path):
         traces = {}
         for table in fig["tables"]:
             col = {role: i for i, role in table["roles"].items()}
@@ -787,6 +844,7 @@ def trace_scale_warnings(view_path):
                 continue
             limits = "value" not in col
             for row in table["rows"]:
+                row = row["cells"]
                 get = lambda role: number(row[col[role]]) if role in col and col[role] < len(row) else None
                 name = row[col["trace"]] if col["trace"] < len(row) else ""
                 if not name:
@@ -866,7 +924,7 @@ def check(view_path, record, warned=None):
     warnings = claim_warnings(parser, facts)
     for where, why in warnings:
         print(f"  WARN {where}: {why}; record it as a fact, cite the fact that says it, or reword")
-    marks = redline_warnings(parser) + trace_scale_warnings(view_path)
+    marks = redline_warnings(parser, view_path) + trace_scale_warnings(view_path)
     for where, why in marks:
         print(f"  WARN {where}: {why}")
     if warned is not None:
