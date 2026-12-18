@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **An "oscilloscope" chart for a level that must hold a certain signal shape.** `fathom scaffold --chart signal-trace` inlines a chart that traces a level over time (nodes serving, healthy hosts, error rate) against a floor or a ceiling, one screen per run on one clock and one scale, so a run that held and a run that didn't read as two shapes side by side. Each stretch past the limit turns red and is filled to the limit; beside each screen a verdict says whether the run held, with its lowest value and its time under the floor. Pointing at a screen reads the level at that moment. It reads two tables of cited rows (the runs with their limits, and the samples), so `fathom check` covers every value it draws, and the tables stay as the chart on paper. `/fathom:render` reaches for it in place of a line chart with a threshold line.
+- **A redline to point at what matters.** Mark the one thing a view's bottom line rests on with `data-redline` (a sample in a `signal-trace` chart, a table cell, a key figure) and it is circled in red as with a pen, drawn on the first time it is seen, with a label from its cited rows: in `signal-trace`, the breach's worst value and how long it lasted. It is meant to be rare: `fathom check` warns when a view circles more than three things, or circles something no fact backs, and `fathom save` refuses until the warnings are dealt with or accepted. A chart template can now require another (`// fathom-requires: redline`), and `fathom scaffold --chart` inlines it ahead of the chart.
+
 ## 0.6.0
 
 ### Added

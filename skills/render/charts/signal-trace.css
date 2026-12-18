@@ -1,0 +1,122 @@
+/* The `signal-trace` chart: a level traced over time against a floor (or a ceiling), one screen per
+   run, every screen on one scale, each breach drawn red, and the one its author marks with
+   data-redline circled by the redline template. signal-trace.md says when to use it;
+   signal-trace.js draws it.
+
+   Inline this file in the view's <style> and signal-trace.js in a <script> at the end of <body>, which
+   `fathom scaffold --chart signal-trace` does, with redline ahead of it. It takes the page's font and sets its own colors, so it sits
+   in any style. The script reads its data from the tables below, so every value it draws is one
+   `fathom check` read; without the script, or on paper, the tables are the chart.
+
+   Markup it reads:
+     <figure class="signaltrace" id="…" [data-st-clock="wall"] [data-st-tz="local|America/Los_Angeles"] [data-st-shape="line"]>
+       <figcaption><h3>…</h3><p>How to read it</p></figcaption>
+       <table>                                                optional: one row per trace, each cited
+         <thead><tr><th data-st="trace">Run</th>
+           <th data-st="floor">Floor</th>                     optional; a breach is a value under it
+           <th data-st="ceiling">Ceiling</th>                 optional; a breach is a value over it
+           <th data-st="of">Of</th>                           optional; values read "2 of 4"
+           <th data-st="note">Setup</th></tr></thead>          optional
+         <tbody><tr data-fact="key"><td>Run A</td><td>3</td><td>4</td><td>…</td></tr></tbody>
+       </table>
+       <table>                                                the samples, each cited
+         <thead><tr><th data-st="trace">Run</th><th data-st="at">When</th>
+           <th data-st="value">Nodes serving</th></tr></thead>
+         <tbody><tr data-fact="key"><td>Run A</td><td><time datetime="2026-12-17T18:44Z">10:44</time></td><td>4</td></tr>
+           <tr data-fact="key" data-redline>…</tr></tbody>        optional: circle the breach this sample is in
+       </table>
+     </figure> */
+
+.signaltrace {
+  color-scheme: light;
+  --st-surface: #fbfcfb; --st-ink: #17201d; --st-muted: #56625d; --st-rule: #d5ddd9;
+  --st-screen: #eef4f1; --st-screen-hi: #f8fbf9; --st-edge: #c9d5cf; --st-grid: #d3ded8; --st-grid-major: #b4c6bd;
+  --st-trace: #0a6ea3; --st-glow: transparent; --st-limit: #8a6a12; --st-breach: #c4202a; --st-held: #117a48;
+  --st-focus: #2a78d6; --st-inset: inset 0 1px 3px rgb(20 40 30 / 0.12);
+  --st-name-w: 13em; --st-h: 150px;
+  margin: 1.5rem 0; padding: 20px; display: grid; gap: 14px; min-width: 0;
+  background: var(--st-surface); color: var(--st-ink); border: 1px solid var(--st-rule); border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+  /* The redline ring and its label, in this chart's red, on its screen. */
+  --fr-red: var(--st-breach); --fr-halo: var(--st-screen);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .signaltrace {
+    color-scheme: dark;
+    --st-surface: #121614; --st-ink: #e6ece9; --st-muted: #a2b2ab; --st-rule: #2a3430;
+    --st-screen: #07110d; --st-screen-hi: #0d1d17; --st-edge: #1f2f28; --st-grid: #12241c; --st-grid-major: #1f3a2f;
+    --st-trace: #66d9ff; --st-glow: rgb(102 217 255 / 0.55); --st-limit: #e0b85c; --st-breach: #ff5c55; --st-held: #52d48e;
+    --st-focus: #3987e5; --st-inset: inset 0 0 28px rgb(0 0 0 / 0.6);
+  }
+}
+:root[data-theme="dark"] .signaltrace {
+  color-scheme: dark;
+  --st-surface: #121614; --st-ink: #e6ece9; --st-muted: #a2b2ab; --st-rule: #2a3430;
+  --st-screen: #07110d; --st-screen-hi: #0d1d17; --st-edge: #1f2f28; --st-grid: #12241c; --st-grid-major: #1f3a2f;
+  --st-trace: #66d9ff; --st-glow: rgb(102 217 255 / 0.55); --st-limit: #e0b85c; --st-breach: #ff5c55; --st-held: #52d48e;
+  --st-focus: #3987e5; --st-inset: inset 0 0 28px rgb(0 0 0 / 0.6);
+}
+.signaltrace > figcaption { display: grid; gap: 6px; }
+.signaltrace > figcaption > * { margin: 0; }
+.signaltrace > figcaption p { color: var(--st-muted); max-width: 72ch; }
+
+/* The key: every mark named in words, beside its shape. */
+.st-key { display: flex; flex-wrap: wrap; gap: 0.3em 1.6em; margin: 0; padding: 0; list-style: none; color: var(--st-muted); font-size: 0.84rem; }
+.st-key li { display: flex; align-items: center; gap: 0.5em; margin: 0; }
+.st-k { display: inline-block; flex: none; }
+.st-k--trace { width: 1.5em; height: 0; border-top: 2.5px solid var(--st-trace); }
+.st-k--limit { width: 1.5em; height: 0; border-top: 2px dashed var(--st-limit); }
+.st-k--breach { width: 1.1em; height: 0.8em; border-top: 2.5px solid var(--st-breach); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--st-breach) 55%, transparent) 0 1.5px, color-mix(in srgb, var(--st-breach) 18%, transparent) 1.5px 5px); }
+
+/* One panel per trace: what it is and how it did, beside its screen. */
+.st-panels { display: grid; gap: 16px; container-type: inline-size; }
+.st-panel { display: grid; grid-template-columns: var(--st-name-w) minmax(0, 1fr); column-gap: 1.2em; align-items: start; }
+@container (max-width: 640px) { .st-panel { grid-template-columns: minmax(0, 1fr); row-gap: 8px; } }
+.st-side { padding-top: 0.35em; }
+.st-name { display: block; font-weight: 600; }
+.st-note { display: block; color: var(--st-muted); font-size: 0.85em; line-height: 1.35; }
+.st-verdict { display: flex; align-items: baseline; gap: 0.4em; margin: 0.55em 0 0; font-weight: 600; font-size: 0.92em; }
+.st-verdict::before { font-weight: 700; }
+.st-verdict--held { color: var(--st-held); }
+.st-verdict--held::before { content: "\2713"; }
+.st-verdict--breach { color: var(--st-breach); }
+.st-verdict--breach::before { content: "\2715"; }
+.st-facts { margin: 0.2em 0 0; padding: 0 0 0 1.15em; list-style: none; color: var(--st-muted); font-size: 0.84em; line-height: 1.45; }
+
+/* The screen: a graticule behind a phosphor trace. */
+.st-screen {
+  position: relative; border-radius: 10px; padding: 6px 4px 0;
+  background: radial-gradient(120% 90% at 50% 40%, var(--st-screen-hi), var(--st-screen) 70%);
+  box-shadow: 0 0 0 1px var(--st-edge), var(--st-inset);
+}
+.st-screen svg { display: block; width: 100%; height: var(--st-h); overflow: visible; touch-action: pan-y; }
+.st-grid { stroke: var(--st-grid); stroke-width: 1; }
+.st-grid--major { stroke: var(--st-grid-major); }
+.st-minor { stroke: var(--st-grid-major); stroke-width: 1; }
+.st-label { fill: var(--st-muted); font-size: 11px; }
+.st-limit { stroke: var(--st-limit); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.st-limit-label { fill: var(--st-limit); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--st-screen); stroke-width: 3px; stroke-linejoin: round; }
+.st-trace { fill: none; stroke: var(--st-trace); stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--st-glow)); }
+.st-trace--breach { stroke: var(--st-breach); stroke-width: 3; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--st-breach) 60%, transparent)); }
+.st-fill { fill: color-mix(in srgb, var(--st-breach) 20%, transparent); }
+.st-hatch { stroke: color-mix(in srgb, var(--st-breach) 55%, transparent); stroke-width: 1.2; }
+.st-hit { fill: transparent; cursor: crosshair; }
+
+/* The cursor: point anywhere on a screen to read the level there. */
+.st-cursor { stroke: var(--st-ink); stroke-opacity: 0.45; stroke-width: 1; pointer-events: none; }
+.st-readout { position: absolute; top: 8px; z-index: 2; padding: 2px 7px; border-radius: 4px; pointer-events: none; white-space: nowrap; font-size: 0.78rem; color: var(--st-muted); background: color-mix(in srgb, var(--st-screen) 88%, transparent); box-shadow: 0 0 0 1px var(--st-grid-major); }
+.st-readout b { color: var(--st-ink); margin-left: 0.4em; }
+.st-readout b.st-out { color: var(--st-breach); }
+.st-readout[hidden] { display: none; }
+
+.st-data summary { cursor: pointer; font-size: 0.88rem; color: var(--st-muted); }
+.st-data table { margin-top: 8px; }
+
+@media print {
+  .signaltrace { color-scheme: light; --st-screen: #ffffff; --st-screen-hi: #ffffff; --st-glow: transparent; --st-inset: none; break-inside: auto; }
+  /* No halo behind the labels on paper: a paint-order stroke prints as a smear in some PDF viewers. */
+  .st-limit-label { stroke: none; }
+  .signaltrace > figcaption, .st-key, .st-panel { break-inside: avoid; break-after: avoid; }
+  .st-panel { break-after: auto; }
+  .st-readout, .st-cursor { display: none; }
+}

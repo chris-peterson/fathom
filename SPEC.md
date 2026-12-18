@@ -520,6 +520,22 @@ the same tables, each link as wide as its weight and colored by status and each
 node split by status, so a reader on paper sees every state and where it is in
 trouble, rather than the first state's links without their dots.
 
+#### `VIEW-32`
+When a view shows a level that must stay above a floor or below a ceiling over
+time, the system shall offer a chart that draws each run as its own trace, every
+trace on one clock and one scale, with each stretch past the limit drawn apart
+from the rest of the trace, and a verdict beside each trace saying whether it
+held, in preference to a line chart with a threshold line, which leaves the
+reader to find each crossing and measure it.
+
+#### `VIEW-33`
+Where a view's bottom line rests on one part of a chart or of the page that a
+reader could miss, the system shall let the view circle that part in red with a
+label drawn from its cited rows, drawn on once when it is first seen, and shall
+inline what a chart template needs for it whenever the chart is asked for, so
+the renderer can point at what matters while the check still reads every number
+the label states.
+
 #### `COMM-01`
 The system shall open every view with its bottom line, before any detail: the
 record's lede reframed in the terms the view's brief defines, citing `lede`.
@@ -596,8 +612,13 @@ why", "so that") that none of its cited facts states, the system shall warn
 with the element's text.
 
 #### `CHECK-08`
-While a view has `CHECK-07` warnings, the system shall refuse to save it unless
-told to accept them.
+While a view has `CHECK-07` or `CHECK-09` warnings, the system shall refuse to
+save it unless told to accept them.
+
+#### `CHECK-09`
+When a view circles more than three things (`VIEW-33`), or circles an element
+that cites no fact, the system shall warn, since a view that points at many
+things points at none.
 
 ### `ACCESS`
 Who may read a fact: a view is no wider than its narrowest fact

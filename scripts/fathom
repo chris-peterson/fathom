@@ -580,6 +580,7 @@ class ViewParser(HTMLParser):
         self.cited = set()
         self.numbers = []  # (text, keys, literal)
         self.claims = []  # [keys, [text, ...], literal]: the words under each citing element
+        self.redlines = []  # (tag, cited): each element marked to draw the reader's eye
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -595,6 +596,8 @@ class ViewParser(HTMLParser):
         if keys:
             claim = len(self.claims)
             self.claims.append([parent[1] | keys, [], literal])
+        if "data-redline" in a:
+            self.redlines.append((tag, bool(parent[1] | keys)))
         self.stack.append((tag, parent[1] | keys, literal, parent[3] or tag in HIDDEN, claim))
 
     def handle_startendtag(self, tag, attrs):
@@ -687,8 +690,25 @@ def claim_warnings(parser, facts):
     return warnings
 
 
+# A redline draws the eye, and a view that marks many things marks nothing: past this many, the
+# check asks the renderer to keep the few the bottom line rests on.
+REDLINE_LIMIT = 3
+
+
+def redline_warnings(parser):
+    """Too many marks, and any mark on something no fact backs."""
+    warnings = []
+    if len(parser.redlines) > REDLINE_LIMIT:
+        warnings.append(("data-redline", f"marks {len(parser.redlines)} things; keep at most {REDLINE_LIMIT}, the ones the bottom line "
+                                         "rests on, or none of them stands out"))
+    for tag, cited in parser.redlines:
+        if not cited:
+            warnings.append((f"<{tag} data-redline>", "draws attention to something no fact backs; mark a cited element"))
+    return warnings
+
+
 def check(view_path, record, warned=None):
-    """Checks a view and prints the verdict. Claim warnings go to `warned` when given; they never fail the check."""
+    """Checks a view and prints the verdict. Claim and redline warnings go to `warned` when given; they never fail the check."""
     parser = parse_view(view_path)
     failures = []
     stamp = parser.meta.get("fathom-version")
@@ -744,8 +764,11 @@ def check(view_path, record, warned=None):
     warnings = claim_warnings(parser, facts)
     for where, why in warnings:
         print(f"  WARN {where}: {why}; record it as a fact, cite the fact that says it, or reword")
+    marks = redline_warnings(parser)
+    for where, why in marks:
+        print(f"  WARN {where}: {why}")
     if warned is not None:
-        warned.extend(warnings)
+        warned.extend(warnings + marks)
     return 3 if failures else 0
 
 
@@ -1075,6 +1098,35 @@ def chart_files(name):
     return {f.suffix: f for f in sorted(CHARTS.glob(f"{name}.*")) if f.suffix in (".css", ".js")}
 
 
+# A chart's script names the templates it builds on (`// fathom-requires: redline`), and a view that
+# asks for the chart gets them too, ahead of it, so the chart never runs without what it calls.
+REQUIRES = re.compile(r"^//\s*fathom-requires:\s*(.+)$", re.M)
+
+
+def chart_closure(names):
+    """The charts named, each preceded by those it requires, each once."""
+    out = []
+
+    def visit(name, path):
+        if name in out:
+            return
+        if name in path:
+            fail(f"chart {name!r} requires itself through {' -> '.join(path)}")
+        files = chart_files(name)
+        if ".js" not in files:
+            known = sorted(f.stem for f in CHARTS.glob("*.js"))
+            via = f" (required by {path[-1]!r})" if path else ""
+            fail(f"no chart {name!r}{via}; the chart templates are: {', '.join(known) or 'none'}")
+        for m in REQUIRES.finditer(files[".js"].read_text()):
+            for dep in m.group(1).split():
+                visit(dep, path + [name])
+        out.append(name)
+
+    for name in names:
+        visit(name, [])
+    return out
+
+
 def chart_digest(charts):
     files = [f for name in sorted(charts) for f in chart_files(name).values()]
     return digest("".join(f.read_text() for f in files)) if files else None
@@ -1230,12 +1282,9 @@ def cmd_scaffold(args):
         style = f"<style>\n{files['.css'].read_text()}</style>\n"
         if ".js" in files:
             script = f"<script>\n{files['.js'].read_text()}</script>\n"
-    charts = list(dict.fromkeys(args.chart or []))
+    charts = chart_closure(args.chart or [])
     for name in charts:
         files = chart_files(name)
-        if ".js" not in files:
-            names = sorted(f.stem for f in CHARTS.glob("*.js"))
-            fail(f"no chart {name!r}; the chart templates are: {', '.join(names) or 'none'}")
         if ".css" in files:
             style += f"<style>\n{files['.css'].read_text()}</style>\n"
         script += f"<script>\n{files['.js'].read_text()}</script>\n"
@@ -1319,8 +1368,8 @@ def cmd_save(args):
         print(f"fathom: saved nothing: {src} fails its check", file=sys.stderr)
         return status
     if warned and not args.accept_warnings:
-        print(f"fathom: saved nothing: {src} has {len(warned)} claim warning(s); reword them, record the facts they need, "
-              "or pass --accept-warnings once each one is vetted", file=sys.stderr)
+        print(f"fathom: saved nothing: {src} has {len(warned)} warning(s); reword them, record the facts they need, "
+              "keep only the redlines the bottom line rests on, or pass --accept-warnings once each one is vetted", file=sys.stderr)
         return 3
     stamps = parse_view(src).meta
     version, brief = int(stamps["fathom-version"]), stamps["fathom-audience"]
@@ -2047,7 +2096,7 @@ def build_parser():
     s.add_argument("--as-of", type=int, help="the record version to stamp; defaults to the latest")
     s.add_argument("--visibility", choices=VISIBILITY, help="where the view goes; defaults to the brief's")
     s.add_argument("--style", help="a named style, inlined with its script")
-    s.add_argument("--chart", action="append", help="a chart template to inline, such as flow-dots; repeatable")
+    s.add_argument("--chart", action="append", help="a chart template to inline, such as flow-dots, with any it requires (signal-trace brings redline); repeatable")
     s.set_defaults(func=cmd_scaffold)
 
     s = sub.add_parser("check", help="check a rendered HTML view against the record")
@@ -2061,7 +2110,7 @@ def build_parser():
     s.add_argument("--name", help="the view's name; defaults to its brief")
     s.add_argument("--style", help="the named style; defaults to the fathom-style stamp")
     s.add_argument("--accept-warnings", action="store_true",
-                   help="save despite claim warnings (an absence, limit, totality, or cause no cited fact states), once each is vetted")
+                   help="save despite warnings (an absence, limit, totality, or cause no cited fact states; too many or uncited redlines), once each is vetted")
     s.set_defaults(func=cmd_save)
 
     s = sub.add_parser("publish", help="log where a saved view was published")

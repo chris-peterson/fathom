@@ -1,0 +1,35 @@
+/* `redline`: a red ring drawn as a pen would, around the one thing in a view its reader must not
+   miss. redline.md says when it is earned (rarely) and the markup; redline.js draws it.
+
+   A chart that needs it names it (`// fathom-requires: redline`), and `fathom scaffold` inlines it
+   ahead of the chart. A view that marks its own elements with data-redline asks for it with
+   `--chart redline`. A host may set --fr-red and --fr-halo (the ground a label sits on) to its own
+   colors; the defaults follow the page's color scheme. */
+
+:root { --fr-red: light-dark(#c4202a, #ff5c55); --fr-halo: Canvas; }
+
+.fr-ring { fill: none; stroke: var(--fr-red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* Drawn on once, one ring at a time (redline.js runs the queue): a ring waiting its turn is hidden
+   and its label with it; one drawing animates; after that, and on any redraw, it is whole. */
+.fr-ring[data-fr-wait] { stroke-dasharray: var(--fr-len); stroke-dashoffset: var(--fr-len); }
+.fr-ring[data-fr-go] { stroke-dasharray: var(--fr-len); stroke-dashoffset: var(--fr-len); animation: fr-draw 0.7s cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes fr-draw { to { stroke-dashoffset: 0; } }
+.fr-label { fill: var(--fr-red); font-size: 11.5px; font-weight: 700; paint-order: stroke; stroke: var(--fr-halo); stroke-width: 3px; stroke-linejoin: round; transition: opacity 0.25s ease-out; }
+.fr-label[data-fr-wait] { opacity: 0; }
+
+/* An element of the view itself: the ring sits around it, and its note reads in red. */
+[data-redline] { position: relative; }
+tr[data-redline] { position: static; }
+.fr-overlay { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+[data-redline] [data-redline-note] { color: var(--fr-red); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-ring[data-fr-wait], .fr-ring[data-fr-go] { animation: none; stroke-dashoffset: 0; }
+  .fr-label { transition: none; } .fr-label[data-fr-wait] { opacity: 1; }
+}
+@media print {
+  .fr-ring[data-fr-wait], .fr-ring[data-fr-go] { animation: none; stroke-dashoffset: 0; }
+  .fr-label[data-fr-wait] { opacity: 1; }
+  /* No halo behind a label on paper: a paint-order stroke prints as a smear in some PDF viewers. */
+  .fr-label { stroke: none; }
+}
