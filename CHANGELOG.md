@@ -10,6 +10,7 @@
 ### Changed
 
 - **`/fathom:render` looks at the page before saving.** `fathom check` reads the numbers a chart draws from, never the drawing, so a chart can pass and still hide its point: a breach without a label, a ring that never drew, a run flattened on a scale it shares. The render skill now screenshots each chart once its animation settles and reads it against what the view says before the view is saved.
+- **The icon matches the marketplace's shared icon style.** Its three wedges are now green, cyan, and slate blue, on a slightly rounder tile. The docs site's favicon follows.
 
 ## 0.6.0
 
